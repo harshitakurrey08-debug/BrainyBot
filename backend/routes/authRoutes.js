@@ -7,12 +7,6 @@ const authMiddleware = require("../middleware/authMiddleware");
 
 router.post("/register", auth.register);
 router.post("/login", auth.login);
-
-router.get("/profile", authMiddleware, (req, res) => {
-    res.json({
-        message: "You are authenticated!",
-        userId: req.userId
-    });
-});
+router.get("/profile", authMiddleware, auth.getProfile);
 
 module.exports = router;

@@ -1,0 +1,126 @@
+const { AIError } = require("../utils/aiService");
+
+function notFoundHandler(req, res) {
+    return res.status(404).json({
+        error: "Route not found.",
+        code: "NOT_FOUND",
+    });
+}
+
+function errorHandler(err, req, res, next) {
+    if (res.headersSent) {
+        return next(err);
+    }
+
+    // Preserve Gemini / AI service error codes and safe user-facing messages.
+    if (err instanceof AIError) {
+        return res.status(err.statusCode).json({
+            error: err.message,
+            code: err.code,
+        });
+    }
+
+    // Malformed JSON request body
+    if (err && (err.type === "entity.parse.failed" || (err instanceof SyntaxError && err.status === 400))) {
+        return res.status(400).json({
+            error: "Malformed JSON in request body.",
+            code: "INVALID_JSON_BODY",
+        });
+    }
+
+    // JSON body exceeded configured limit
+    if (err && (err.type === "entity.too.large" || err.status === 413)) {
+        return res.status(413).json({
+            error: "Request body is too large.",
+            code: "PAYLOAD_TOO_LARGE",
+        });
+    }
+
+    // Multer file upload errors
+    if (err && err.name === "MulterError") {
+        if (err.code === "LIMIT_FILE_SIZE") {
+            return res.status(413).json({
+                error: "File size exceeds the maximum allowed limit of 10 MB.",
+                code: "FILE_TOO_LARGE",
+            });
+        }
+        if (err.code === "LIMIT_FILE_COUNT") {
+            return res.status(400).json({
+                error: "Only one file can be uploaded at a time.",
+                code: "TOO_MANY_FILES",
+            });
+        }
+        return res.status(400).json({
+            error: "File upload failed. Please check the selected file and try again.",
+            code: "UPLOAD_ERROR",
+        });
+    }
+
+    // Custom upload / CORS errors with explicit statusCode and code
+    if (err && err.code === "UNSUPPORTED_FILE_TYPE") {
+        return res.status(err.statusCode || 400).json({
+            error: err.message,
+            code: err.code,
+        });
+    }
+
+    if (err && err.code === "CORS_NOT_ALLOWED") {
+        return res.status(403).json({
+            error: "Origin is not allowed by CORS policy.",
+            code: "CORS_NOT_ALLOWED",
+        });
+    }
+
+    // JWT errors passed via next(err)
+    if (err && err.name === "TokenExpiredError") {
+        return res.status(401).json({
+            error: "Your session has expired. Please log in again.",
+            code: "TOKEN_EXPIRED",
+        });
+    }
+
+    if (err && err.name === "JsonWebTokenError") {
+        return res.status(401).json({
+            error: "Invalid or malformed authentication token.",
+            code: "INVALID_TOKEN",
+        });
+    }
+
+    // Mongoose / MongoDB errors
+    if (err && err.name === "ValidationError") {
+        return res.status(400).json({
+            error: "Invalid data provided.",
+            code: "VALIDATION_ERROR",
+        });
+    }
+
+    if (err && err.name === "CastError") {
+        return res.status(400).json({
+            error: "Invalid resource identifier format.",
+            code: "INVALID_ID",
+        });
+    }
+
+    if (err && err.code === 11000) {
+        return res.status(409).json({
+            error: "A record with that unique value already exists.",
+            code: "DUPLICATE_RESOURCE",
+        });
+    }
+
+    // Log safe metadata only (never request bodies, tokens, credentials, or study notes).
+    console.error(`[Error Handler] ${req.method} ${req.path} -> ${err?.name || "Error"} (${err?.code || "no-code"})`);
+    if (process.env.NODE_ENV !== "production" && err?.stack) {
+        console.error(err.stack);
+    }
+
+    return res.status(500).json({
+        error: "An unexpected server error occurred.",
+        code: "INTERNAL_ERROR",
+    });
+}
+
+module.exports = {
+    notFoundHandler,
+    errorHandler,
+};
