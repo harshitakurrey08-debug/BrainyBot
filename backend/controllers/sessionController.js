@@ -2,7 +2,7 @@ const mongoose = require("mongoose");
 const Session = require("../models/Session");
 const { MAX_INPUT_CHARS } = require("../utils/aiService");
 
-const VALID_SESSION_TYPES = new Set(["summary", "flashcards", "quiz"]);
+const VALID_SESSION_TYPES = new Set(["summary", "flashcards", "quiz", "notes", "ask"]);
 const DEFAULT_PAGE = 1;
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 50;
@@ -39,7 +39,7 @@ function validateCreateSessionInput(body) {
 
     if (typeof type !== "string" || !VALID_SESSION_TYPES.has(type)) {
         return {
-            error: "Session type must be one of: summary, flashcards, quiz.",
+            error: "Session type must be one of: summary, flashcards, quiz, notes, ask.",
             code: "INVALID_SESSION_TYPE",
         };
     }
@@ -103,11 +103,11 @@ exports.getSessions = async (req, res, next) => {
 
         const filter = { user: req.userId };
 
-        // Optional filter by session type (?type=summary|flashcards|quiz)
+        // Optional filter by session type (?type=summary|flashcards|quiz|notes|ask)
         if (req.query.type !== undefined) {
             if (typeof req.query.type !== "string" || !VALID_SESSION_TYPES.has(req.query.type)) {
                 return res.status(400).json({
-                    error: "Query parameter 'type' must be one of: summary, flashcards, quiz.",
+                    error: "Query parameter 'type' must be one of: summary, flashcards, quiz, notes, ask.",
                     code: "INVALID_SESSION_TYPE",
                 });
             }

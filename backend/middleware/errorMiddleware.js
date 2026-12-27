@@ -1,5 +1,15 @@
 const { AIError } = require("../utils/aiService");
 
+const CUSTOM_UPLOAD_ERROR_CODES = new Set([
+    "UNSUPPORTED_FILE_TYPE",
+    "INVALID_ATTACHMENT",
+    "INVALID_FILE_SIGNATURE",
+    "EMPTY_FILE",
+    "TOO_MANY_FILES",
+    "INVALID_UPLOAD_FIELD",
+    "TOTAL_UPLOAD_TOO_LARGE",
+]);
+
 function notFoundHandler(req, res) {
     return res.status(404).json({
         error: "Route not found.",
@@ -31,33 +41,48 @@ function errorHandler(err, req, res, next) {
     // JSON body exceeded configured limit
     if (err && (err.type === "entity.too.large" || err.status === 413)) {
         return res.status(413).json({
-            error: "Request body is too large.",
-            code: "PAYLOAD_TOO_LARGE",
+            error: err.message && err.code === "TOTAL_UPLOAD_TOO_LARGE"
+                ? err.message
+                : "Request body is too large.",
+            code: err.code === "TOTAL_UPLOAD_TOO_LARGE" ? "TOTAL_UPLOAD_TOO_LARGE" : "PAYLOAD_TOO_LARGE",
         });
     }
 
     // Multer file upload errors
     if (err && err.name === "MulterError") {
         if (err.code === "LIMIT_FILE_SIZE") {
+            const maxMB = err.maxSizeMB || 10;
             return res.status(413).json({
-                error: "File size exceeds the maximum allowed limit of 10 MB.",
+                error: `File size exceeds the maximum allowed limit of ${maxMB} MB.`,
                 code: "FILE_TOO_LARGE",
             });
         }
         if (err.code === "LIMIT_FILE_COUNT") {
             return res.status(400).json({
-                error: "Only one file can be uploaded at a time.",
+                error: "Too many files uploaded.",
                 code: "TOO_MANY_FILES",
             });
         }
+        if (err.code === "LIMIT_FIELD_COUNT" || err.code === "LIMIT_PART_COUNT") {
+            return res.status(400).json({
+                error: "Too many fields or parts in the upload request.",
+                code: "INVALID_UPLOAD_FIELD",
+            });
+        }
+        if (err.code === "LIMIT_FIELD_VALUE" || err.code === "LIMIT_FIELD_KEY") {
+            return res.status(400).json({
+                error: "One or more form fields exceed the maximum allowed size.",
+                code: "FIELD_TOO_LARGE",
+            });
+        }
         return res.status(400).json({
-            error: "File upload failed. Please check the selected file and try again.",
+            error: "File upload failed. Please check the selected files and try again.",
             code: "UPLOAD_ERROR",
         });
     }
 
-    // Custom upload / CORS errors with explicit statusCode and code
-    if (err && err.code === "UNSUPPORTED_FILE_TYPE") {
+    // Custom upload validation errors with explicit statusCode and code
+    if (err && CUSTOM_UPLOAD_ERROR_CODES.has(err.code)) {
         return res.status(err.statusCode || 400).json({
             error: err.message,
             code: err.code,

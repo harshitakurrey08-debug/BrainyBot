@@ -1,21 +1,23 @@
 const { GoogleGenAI, ApiError } = require("@google/genai");
 
-// Default active Flash-Lite model with Free Tier support and structured JSON outputs.
+// Default active Flash-Lite model with Free Tier support, multimodal inputs, and structured JSON outputs.
 // Can be overridden via GEMINI_MODEL in backend/.env without changing code.
 const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 
 // Documented input limit (characters) to stay well within quotas and avoid slow requests.
 const MAX_INPUT_CHARS = 25000;
 
-// Request timeout in milliseconds.
+// Default request timeouts in milliseconds.
 const REQUEST_TIMEOUT_MS = 30000;
+const MULTIMODAL_TIMEOUT_MS = 45000;
 
 // Bounded retry settings for transient server/network errors only.
 // Note: 429 is intentionally excluded so we do not burn free-tier quota retrying rate limits.
+// Combined with per-request AbortController so total duration stays strictly bounded.
 const RETRY_OPTIONS = {
-    attempts: 3, // 1 initial attempt + up to 2 retries
+    attempts: 2, // 1 initial attempt + up to 1 retry
     initialDelay: 0.75,
-    maxDelay: 4,
+    maxDelay: 3,
     expBase: 2,
     jitter: 0.2,
     httpStatusCodes: [408, 500, 502, 503, 504],
@@ -94,17 +96,18 @@ function mapGeminiError(error) {
     const status = getErrorStatus(error);
     const text = getErrorText(error);
 
-    // Timeout errors
+    // Timeout / abort errors
     if (
         error?.name === "AbortError" ||
         error?.name === "TimeoutError" ||
         status === 408 ||
         text.includes("timeout") ||
         text.includes("timed out") ||
-        text.includes("etimedout")
+        text.includes("etimedout") ||
+        text.includes("aborted")
     ) {
         return new AIError(
-            "The AI request timed out. Please try again with shorter study material.",
+            "The AI request timed out. Please try again with shorter notes or smaller attachments.",
             504,
             "AI_TIMEOUT"
         );
@@ -167,10 +170,10 @@ function mapGeminiError(error) {
         );
     }
 
-    // Bad request (e.g. unsupported schema/input on provider side)
+    // Bad request (e.g. unsupported attachment/schema on provider side)
     if (status === 400 && error instanceof ApiError) {
         return new AIError(
-            "The AI request could not be processed. Please review your study notes and try again.",
+            "The AI request could not be processed. Please review your text or attachments and try again.",
             400,
             "INVALID_AI_REQUEST"
         );
@@ -203,7 +206,7 @@ function extractResponseText(response) {
 
     if (finishReason === "MAX_TOKENS") {
         throw new AIError(
-            "The AI response was cut off before finishing. Please try again with shorter study notes.",
+            "The AI response was cut off before finishing. Please try again with shorter notes or fewer items.",
             502,
             "TRUNCATED_RESPONSE"
         );
@@ -226,29 +229,58 @@ function extractResponseText(response) {
     return text;
 }
 
+function isValidContents(contents) {
+    if (typeof contents === "string") {
+        return contents.trim().length > 0;
+    }
+    if (Array.isArray(contents)) {
+        return contents.length > 0;
+    }
+    if (contents && typeof contents === "object") {
+        return true;
+    }
+    return false;
+}
+
 /**
  * Generates text or structured JSON using the configured Gemini model.
+ * Supports plain text strings, multimodal part arrays, and multi-turn Content arrays.
  *
- * @param {string} prompt - User prompt containing the task and sanitized study material.
+ * @param {string|Array|object} contents - Prompt string or Gemini ContentListUnion.
  * @param {object} [options] - Optional Gemini configuration.
  * @param {string} [options.systemInstruction] - System-level rules for the model.
  * @param {string} [options.responseMimeType] - e.g., "application/json".
  * @param {object} [options.responseSchema] - Gemini responseSchema definition using SDK Type.
  * @param {number} [options.temperature] - Sampling temperature.
  * @param {number} [options.maxOutputTokens] - Maximum generated output tokens.
+ * @param {number} [options.timeoutMs] - Bounded overall timeout in milliseconds.
  * @returns {Promise<string>} Raw trimmed text output from Gemini.
  */
-async function generateAI(prompt, options = {}) {
-    if (typeof prompt !== "string" || !prompt.trim()) {
-        throw new AIError("Prompt must be a non-empty string.", 400, "INVALID_PROMPT");
+async function generateAI(contents, options = {}) {
+    if (!isValidContents(contents)) {
+        throw new AIError("Prompt or contents must not be empty.", 400, "INVALID_PROMPT");
     }
 
     const { apiKey, model } = getGeminiConfig();
     const client = getGeminiClient(apiKey);
 
+    const timeoutMs = Number.isInteger(options.timeoutMs) && options.timeoutMs > 0
+        ? Math.min(options.timeoutMs, 60000)
+        : REQUEST_TIMEOUT_MS;
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+        controller.abort();
+    }, timeoutMs);
+
     const config = {
         temperature: options.temperature ?? 0.4,
         maxOutputTokens: options.maxOutputTokens ?? 2048,
+        abortSignal: controller.signal,
+        httpOptions: {
+            timeout: timeoutMs,
+            retryOptions: RETRY_OPTIONS,
+        },
     };
 
     if (options.systemInstruction) {
@@ -266,18 +298,20 @@ async function generateAI(prompt, options = {}) {
     try {
         const response = await client.models.generateContent({
             model,
-            contents: prompt,
+            contents,
             config,
         });
 
         return extractResponseText(response);
     } catch (error) {
         const mapped = mapGeminiError(error);
-        // Log only safe metadata (never API keys, prompts, or full SDK payloads).
+        // Log only safe metadata (never API keys, prompts, attachments, or full SDK payloads).
         console.error(
             `[AI Service] ${mapped.code} (status ${mapped.statusCode}, model ${model})`
         );
         throw mapped;
+    } finally {
+        clearTimeout(timer);
     }
 }
 
@@ -287,6 +321,9 @@ module.exports = {
     DEFAULT_GEMINI_MODEL,
     MAX_INPUT_CHARS,
     REQUEST_TIMEOUT_MS,
+    MULTIMODAL_TIMEOUT_MS,
+    RETRY_OPTIONS,
     mapGeminiError,
     extractResponseText,
+    isValidContents,
 };

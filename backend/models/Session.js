@@ -10,7 +10,7 @@ const sessionSchema = new mongoose.Schema(
 
         type: {
             type: String,
-            enum: ["summary", "flashcards", "quiz"],
+            enum: ["summary", "flashcards", "quiz", "notes", "ask"],
             required: true,
         },
 
@@ -22,6 +22,12 @@ const sessionSchema = new mongoose.Schema(
         output: {
             type: mongoose.Schema.Types.Mixed,
             required: true,
+        },
+
+        // Optional lightweight metadata (never stores raw file buffers or base64 content).
+        meta: {
+            type: mongoose.Schema.Types.Mixed,
+            default: undefined,
         },
     },
     {
