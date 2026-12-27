@@ -1,68 +1,59 @@
-import {
-  BrowserRouter,
-  Routes,
-  Route,
-  Link
-} from "react-router-dom";
-
-import Login from "./pages/Login";
+import { BrowserRouter, Routes, Route, Link, Navigate } from "react-router-dom";
+import Login from "./pages/login";
 import Register from "./pages/Register";
 import Dashboard from "./pages/Dashboard";
-import ProtectedRoute from "./components/ProtectedRoute";
+import Appearance from "./pages/Appearance";
+import { ProtectedRoute } from "./components/layout/ProtectedRoute";
+import { PublicRoute } from "./components/layout/PublicRoute";
+import { AppShell } from "./components/layout/AppShell";
+import { NAV_GROUPS } from "./config/navigation";
+import { Card } from "./components/ui/Card";
+import { BrandLogo } from "./components/brand/BrandLogo";
 
-import "./App.css";
+const pages = {
+  "/dashboard": <Dashboard />,
+  "/tools/summarizer": <Dashboard />,
+  "/appearance": <Appearance />,
+};
 
-function Home() {
+function Upcoming({ item }) {
   return (
-    <main className="hero">
-      <h1>Your AI Study Buddy</h1>
-
-      <p>
-        Turn your study material into summaries,
-        flashcards, and quizzes with the power of AI.
-      </p>
-
-      <Link to="/register">
-        <button>Get Started</button>
-      </Link>
-    </main>
+    <Card className="my-12 p-8 text-center">
+      <item.icon className="mx-auto text-accent" />
+      <h1 className="my-3 text-2xl font-bold">{item.label}</h1>
+      <p className="mb-6 text-muted">Under development</p>
+      <Link className="underline" to="/dashboard">Back to dashboard</Link>
+    </Card>
   );
 }
 
-function App() {
+export default function App() {
   return (
     <BrowserRouter>
-      <div className="app">
-
-        <nav className="navbar">
-          <Link to="/" className="brand">
-            🧠 BrainyBot
-          </Link>
-
-          <div className="nav-links">
-            <Link to="/">Home</Link>
-            <Link to="/login">Login</Link>
-            <Link to="/register">Register</Link>
-          </div>
-        </nav>
-
-        <Routes>
-          <Route path="/" element={<Home />} />
+      <Routes>
+        <Route element={<PublicRoute />}>
+          <Route path="/" element={
+            <main className="bb-ambient-banner min-h-dvh grid place-content-center gap-6 p-6">
+              <BrandLogo size="lg" showTagline />
+              <h1 className="max-w-xl text-4xl sm:text-6xl font-bold">Your knowledge. Your workspace. <span className="text-accent">Your way.</span></h1>
+              <div className="flex gap-6 items-center">
+                <Link className="rounded-xl bg-accent text-(--bb-accent-fg) px-5 py-3 font-semibold" to="/register">Get started</Link>
+                <Link to="/login">Log in</Link>
+              </div>
+            </main>
+          } />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
-
-          <Route element={<ProtectedRoute />}>
-            <Route
-              path="/dashboard"
-              element={<Dashboard />}
-            />
+        </Route>
+        <Route element={<ProtectedRoute />}>
+          <Route element={<AppShell />}>
+            {NAV_GROUPS.flatMap(group => group.items).map(item => (
+              <Route key={item.path} path={item.path} element={pages[item.path] ?? <Upcoming item={item} />} />
+            ))}
           </Route>
-
-        </Routes>
-
-      </div>
+        </Route>
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
     </BrowserRouter>
   );
 }
-
-export default App;

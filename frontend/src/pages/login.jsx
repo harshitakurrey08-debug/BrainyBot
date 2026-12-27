@@ -1,86 +1,65 @@
-
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import api from "../api/axios";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { toast } from "sonner";
+import { useAuth } from "../hooks/useAuth";
+import { BrandLogo } from "../components/brand/BrandLogo";
+import { Card } from "../components/ui/Card";
+import { Button } from "../components/ui/Button";
+import { FormField, Input } from "../components/ui/Input";
 
-function Login() {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
-
+export default function Login({ creating = false }) {
+  const { login, register, authError, setAuthError } = useAuth();
   const navigate = useNavigate();
+  const { state } = useLocation();
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
-  async function handleSubmit(e) {
-    e.preventDefault();
+  async function submit(event) {
+    event.preventDefault();
+    const fields = Object.fromEntries(new FormData(event.currentTarget));
+    setBusy(true);
     setError("");
-    setLoading(true);
-
+    setAuthError("");
     try {
-      const response = await api.post("/auth/login", {
-        email,
-        password,
-      });
+      if (creating) {
+        await register(fields);
+        toast.success("Account created. Log in to continue.");
+        navigate("/login", { replace: true, state });
+      } else {
+        await login(fields);
 
-      const token = response.data.token;
-
-      if (!token) {
-        throw new Error("Login succeeded, but the response contained no token.");
       }
-
-      localStorage.setItem("brainybot_token", token);
-
-      navigate("/dashboard");
     } catch (err) {
-      setError(
-        err.response?.data?.error ||
-        err.response?.data?.message ||
-        err.message ||
-        "Login failed. Please try again."
-      );
+      const data = err.response?.data;
+      setError(data?.error || data?.message || "Unable to continue. Please try again.");
     } finally {
-      setLoading(false);
+      setBusy(false);
     }
   }
 
   return (
-    <div className="auth-page">
-      <form className="auth-card" onSubmit={handleSubmit}>
-        <h1>Welcome back 👋</h1>
-        <p>Log in to continue learning with BrainyBot.</p>
-
-        <label htmlFor="email">Email</label>
-        <input
-          id="email"
-          type="email"
-          placeholder="you@example.com"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-        />
-
-        <label htmlFor="password">Password</label>
-        <input
-          id="password"
-          type="password"
-          placeholder="Enter your password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
-        />
-
-        {error && <p className="form-error">{error}</p>}
-
-        <button type="submit" disabled={loading}>
-          {loading ? "Logging in..." : "Log In"}
-        </button>
-
-        <p className="auth-switch">
-          Don't have an account? <Link to="/register">Create one</Link>
+    <main className="bb-ambient-banner min-h-dvh grid place-items-center p-4">
+      <Card elevated className="w-full max-w-md p-6 sm:p-9">
+        <Link to="/"><BrandLogo showTagline /></Link>
+        <h1 className="mt-7 mb-5 text-2xl font-bold">{creating ? "Create your account" : "Welcome back"}</h1>
+        <form onSubmit={submit} className="grid gap-4">
+          {creating && <FormField label="Name" htmlFor="name">
+            <Input id="name" name="name" autoComplete="name" minLength={2} maxLength={100} required />
+          </FormField>}
+          <FormField label="Email" htmlFor="email">
+            <Input id="email" name="email" type="email" autoComplete="email" maxLength={254} required />
+          </FormField>
+          <FormField label="Password" htmlFor="password" hint={creating ? "At least 6 characters" : undefined}>
+            <Input id="password" name="password" type="password" autoComplete={creating ? "new-password" : "current-password"} minLength={creating ? 6 : undefined} maxLength={128} required />
+          </FormField>
+          {(error || authError) && <p role="alert" className="text-sm text-(--bb-error)">{error || authError}</p>}
+          <Button type="submit" loading={busy}>{creating ? "Create account" : "Log in"}</Button>
+        </form>
+        <p className="mt-6 text-sm text-muted">
+          {creating ? "Already have an account? " : "New to BrainyBot? "}
+          <Link className="text-ink underline" state={state} to={creating ? "/login" : "/register"}>{creating ? "Log in" : "Create account"}</Link>
         </p>
-      </form>
-    </div>
+      </Card>
+    </main>
   );
 }
-
-export default Login;

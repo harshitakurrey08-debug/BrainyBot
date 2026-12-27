@@ -1,10 +1,12 @@
+import { Button } from "./ui/Button";
+import { Paperclip } from "lucide-react";
 
 import { useState } from "react";
 import api from "../api/axios";
 
-function UploadMaterial({ onUploadSuccess }) {
+function UploadMaterial({ onUploadSuccess, loading, setLoading, disabled }) {
   const [file, setFile] = useState(null);
-  const [loading, setLoading] = useState(false);
+
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
@@ -44,29 +46,19 @@ function UploadMaterial({ onUploadSuccess }) {
   };
 
   return (
-    <div className="upload-box">
-      <h2>📄 Upload Study Material</h2>
-
-      <p>Choose your PDF or TXT notes.</p>
-
-      <input
-        type="file"
-        accept=".pdf,.txt,application/pdf,text/plain"
-        onChange={(e) => {
+    <div className="min-w-0 text-xs grid gap-2">
+      <input aria-label="Choose PDF or TXT" className="max-w-full file:cursor-pointer file:mr-2 file:text-accent file:font-semibold"
+        type="file" accept=".pdf,.txt,application/pdf,text/plain" disabled={loading || disabled}
+        onChange={e => {
           setFile(e.target.files[0] || null);
           setError("");
           setMessage("");
-        }}
-      />
-
-      {file && <p>Selected: {file.name}</p>}
-
-      <button onClick={handleUpload} disabled={loading}>
-        {loading ? "Uploading..." : "Upload Material"}
-      </button>
-
-      {message && <p className="form-success">{message}</p>}
-      {error && <p className="form-error">{error}</p>}
+        }} />
+      <Button variant="outline" className="justify-self-start" disabled={!file || disabled} loading={loading} onClick={handleUpload}>
+        <Paperclip size={16} /> Upload material
+      </Button>
+      {message && <p role="status" className="wrap-anywhere text-(--bb-success)">{message}</p>}
+      {error && <p role="alert" className="text-(--bb-error)">{error}</p>}
     </div>
   );
 }

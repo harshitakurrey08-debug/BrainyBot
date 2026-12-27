@@ -1,10 +1,1 @@
-
-import { Navigate, Outlet } from "react-router-dom";
-
-function ProtectedRoute() {
-  const token = localStorage.getItem("brainybot_token");
-
-  return token ? <Outlet /> : <Navigate to="/login" replace />;
-}
-
-export default ProtectedRoute;
+export { ProtectedRoute as default } from "./layout/ProtectedRoute";

@@ -1,121 +1,111 @@
-import UploadMaterial from "../components/UploadMaterial";
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
+import { ArrowUpRight, FileText, Palette, Sparkles } from "lucide-react";
+import UploadMaterial from "../components/UploadMaterial";
+import { Card } from "../components/ui/Card";
+import { Button } from "../components/ui/Button";
+import { Textarea } from "../components/ui/Input";
+import { BrandLogo } from "../components/brand/BrandLogo";
+import { useAuth } from "../hooks/useAuth";
+import { useAppearance } from "../hooks/useAppearance";
+import { NAV_GROUPS } from "../config/navigation";
 import api from "../api/axios";
 
-function Dashboard() {
-  const navigate = useNavigate();
-  const [uploadedText, setUploadedText] = useState("");
+export default function Dashboard() {
+  const { user } = useAuth();
+  const { dashboardView, activeTheme } = useAppearance();
+  const { pathname } = useLocation();
+  const grid = dashboardView === "grid";
+  const [text, setText] = useState("");
   const [summary, setSummary] = useState("");
   const [loading, setLoading] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening";
 
-  function handleLogout() {
-    localStorage.removeItem("brainybot_token");
-    navigate("/login");
-  }
-  
-  const handleGenerateSummary = async () => {
-  if (!uploadedText.trim()) {
-    setError("Please upload your study material first.");
-    return;
+  function changeText(value) {
+    setText(value);
+    setSummary("");
+    setError("");
   }
 
-  setLoading(true);
-  setError("");
-  setSummary("");
-
-  try {
-    const token = localStorage.getItem("brainybot_token");
-
-    const response = await api.post(
-      "/ai/summarize",
-      { text: uploadedText },
-      {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      }
-    );
-
-    setSummary(response.data.summary);
-  } catch (err) {
-    setError(
-      err.response?.data?.error ||
-      "Unable to generate summary."
-    );
-  } finally {
-    setLoading(false);
+  async function summarize() {
+    setLoading(true);
+    setError("");
+    setSummary("");
+    try {
+      const response = await api.post("/ai/summarize", { text });
+      setSummary(response.data.summary);
+    } catch (err) {
+      setError(err.response?.data?.error || "Unable to generate summary. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   }
-};
 
   return (
-    <div className="dashboard">
-      <header className="dashboard-header">
-        <h2>🧠 BrainyBot</h2>
-        <button onClick={handleGenerateSummary} disabled={loading}>
-  {loading ? "Generating..." : "Generate Summary"}
-</button>
+    <div className="space-y-6">
+      <header className="bb-ambient-banner relative isolate overflow-hidden py-6 px-2 rounded-(--bb-radius)">
+        <svg aria-hidden="true" className="absolute right-0 top-0 h-full w-2/3 -z-10 text-accent opacity-40" viewBox="0 0 600 120" preserveAspectRatio="none">
+          <defs><linearGradient id="sage"><stop stopColor="currentColor" stopOpacity="0"/><stop offset="1" stopColor="currentColor"/></linearGradient></defs>
+          <path fill="url(#sage)" d="M0 120 Q180 -38 320 52 T600 5 V30 Q452 155 318 66 T0 120"/>
+          <path fill="url(#sage)" d="M80 120 C350 0 400 208 600 -65 V0 Q510 140 80 120"/>
+        </svg>
+        <h1 className="text-2xl sm:text-3xl font-extrabold wrap-anywhere">
+          {pathname === "/dashboard" ? <>Good {greeting}, <span className="text-accent">{user.name?.trim().split(/\s+/)[0] || "Learner"}!</span></> : "Summarizer"}
+        </h1>
+        <p className="mt-2 text-muted">Your knowledge. Your workspace. Your way.</p>
       </header>
-
-      <main className="dashboard-content">
-        <h1>Welcome to BrainyBot! 👋</h1>
-
-        <p>
-          Your personal AI study buddy.
-          Let's make learning smarter.
-        </p>
-        <UploadMaterial onUploadSuccess={setUploadedText} />
-        {error && <p className="form-error">{error}</p>}
-
-        {summary && (
-          <div className="uploaded-text">
-            <h2>📝 Your AI Summary</h2>
-            <div className="summary-content">{summary}</div>
+      <div className={grid ? "grid gap-5 xl:grid-cols-[2fr_1fr]" : "grid gap-5"}>
+        <Card className="min-w-0 p-5 space-y-4">
+          <h2 className="flex items-center gap-2 font-bold text-lg"><FileText size={21} className="text-accent" /> Summarize notes</h2>
+          <Textarea aria-label="Study material" rows={6} placeholder="Paste your study notes here or upload a PDF or TXT file…" value={text}
+            disabled={loading || uploading} onChange={e => changeText(e.target.value)} />
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <UploadMaterial onUploadSuccess={changeText} loading={uploading} setLoading={setUploading} disabled={loading} />
+            <Button loading={loading} disabled={uploading || !text.trim()} onClick={summarize}>
+              <Sparkles size={16} /> Generate summary
+            </Button>
           </div>
-        )}
-
-        {uploadedText && (
-          <div className="uploaded-text">
-            <h3>Extracted Study Material</h3>
-            <textarea
-              value={uploadedText}
-              readOnly
-              rows="8"
-            />
-          </div>
-        )}
-
-        <section className="dashboard-cards">
-
-          <div className="dashboard-card">
-            <h2>📄 Upload Notes</h2>
-            <p>Upload your PDF or TXT study material.</p>
-            <button>Upload Material</button>
-          </div>
-
-          <div className="dashboard-card">
-            <h2>📝 Summaries</h2>
-            <p>Convert lengthy notes into short summaries.</p>
-            <button>Generate Summary</button>
-          </div>
-
-          <div className="dashboard-card">
-            <h2>🗂️ Flashcards</h2>
-            <p>Learn important concepts through flashcards.</p>
-            <button>Generate Flashcards</button>
-          </div>
-
-          <div className="dashboard-card">
-            <h2>🎯 MCQ Quiz</h2>
-            <p>Test your knowledge with AI-generated quizzes.</p>
-            <button>Generate Quiz</button>
-          </div>
-
-        </section>
-      </main>
+          {error && <p role="alert" className="text-(--bb-error)">{error}</p>}
+          {summary && <section aria-live="polite" className="border-t pt-4">
+            <h2 className="font-bold mb-3">Your summary</h2>
+            <p className="whitespace-pre-wrap wrap-anywhere text-sm leading-7">{summary}</p>
+          </section>}
+        </Card>
+        <div className="grid gap-4 content-start">
+          <Card className="p-6 space-y-4 bg-linear-to-br from-transparent to-(--bb-accent-soft)">
+            <BrandLogo size="lg" showTagline />
+            <p className="text-sm leading-6 text-muted">Turn your study material into a concise summary. Review the extracted text before generating.</p>
+          </Card>
+          <Link to="/appearance">
+            <Card interactive className="p-5 flex items-center gap-3">
+              <Palette className="text-accent" />
+              <div className="flex-1"><h2 className="font-bold">Appearance Studio</h2><p className="text-sm text-muted">{activeTheme.name} · 16 themes</p></div>
+              <ArrowUpRight size={18} />
+            </Card>
+          </Link>
+        </div>
+      </div>
+      <section>
+        <h2 className="text-xl font-bold mb-4">Learning tools</h2>
+        <div className={grid ? "grid sm:grid-cols-2 xl:grid-cols-4 gap-4" : "grid gap-3"}>
+          {NAV_GROUPS[1].items.map(({ icon: Icon, label, path }, index) => (
+            <Link key={path} to={path} className="rounded-(--bb-radius) border p-5 flex items-center gap-3 hover:brightness-110"
+              style={{ "--tone": "var(--bb-tool-" + ["summary", "notes", "flashcards", "quiz"][index] + ")",
+                background: "linear-gradient(125deg, color-mix(in srgb, var(--tone) 17%, var(--bb-bg)), var(--bb-sidebar))",
+                borderColor: "color-mix(in srgb, var(--tone) 40%, var(--bb-border))" }}>
+              <div className={grid ? "grid gap-3" : "flex items-center flex-wrap gap-3"}>
+                <Icon className="text-(--tone)" />
+                <h3 className="font-bold">{label}</h3>
+                <p className="text-xs text-muted">{index ? "Under development" : "Condense your notes"}</p>
+              </div>
+              <ArrowUpRight size={16} className="ml-auto shrink-0" />
+            </Link>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }
-
-export default Dashboard;

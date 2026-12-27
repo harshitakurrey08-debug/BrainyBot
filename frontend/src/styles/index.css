@@ -1,0 +1,94 @@
+@import "tailwindcss";
+@import "./tokens.css";
+
+@theme inline {
+  --font-heading: var(--bb-font-heading);
+  --font-sans: var(--bb-font-body);
+  --color-canvas: var(--bb-bg);
+  --color-sidebar: var(--bb-sidebar);
+  --color-surface: var(--bb-surface);
+  --color-accent: var(--bb-accent);
+  --color-ink: var(--bb-text);
+  --color-muted: var(--bb-text-muted);
+  --color-line: var(--bb-border);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: var(--bb-bg);
+    color: var(--bb-text);
+    font-family: var(--bb-font-body);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--bb-font-heading);
+    color: var(--bb-text);
+    letter-spacing: -0.02em;
+  }
+
+  * {
+    border-color: var(--bb-border);
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--bb-focus-ring);
+    outline-offset: 2px;
+  }
+
+  button,
+  [role="button"],
+  a {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  /* Subtle theme-aware scrollbars */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--bb-border);
+    border-radius: 999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--bb-border-strong);
+  }
+}
+
+/* Soft sage hero ambient glow matching approved dashboard aesthetic (subtle & calm) */
+.bb-ambient-banner {
+  background:
+    radial-gradient(
+      ellipse 60% 80% at 88% 15%,
+      var(--bb-accent-soft) 0%,
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse 45% 65% at 62% 100%,
+      var(--bb-accent-soft) 0%,
+      transparent 75%
+    );
+}
