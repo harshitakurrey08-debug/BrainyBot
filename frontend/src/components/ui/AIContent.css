@@ -1,0 +1,55 @@
+.ai-content {
+  max-width: 72ch;
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+  line-height: 1.75;
+  color: var(--bb-text);
+}
+.ai-content :where(p, ul, ol, blockquote, pre, .ai-table, hr) { margin-block: .85em; }
+.ai-content p { white-space: pre-line; }
+.ai-content :is(h1,h2,h3,h4,h5,h6) {
+  font-family: var(--bb-font-heading);
+  font-weight: 700;
+  line-height: 1.35;
+  margin-block: 1.4em .5em;
+  break-after: avoid;
+}
+.ai-content h1 { font-size: 1.55em; }
+.ai-content h2 { font-size: 1.3em; }
+.ai-content h3 { font-size: 1.12em; }
+.ai-content > :first-child { margin-top: 0; }
+.ai-content :is(ul,ol) { padding-left: 1.6em; }
+.ai-content ul { list-style: disc; }
+.ai-content ol { list-style: decimal; }
+.ai-content li + li { margin-top: .3em; }
+.ai-content a { color: var(--bb-accent); text-decoration: underline; }
+.ai-content blockquote { border-left: .2em solid var(--bb-accent); padding-left: 1em; color: var(--bb-text-muted); }
+.ai-content :is(pre,code,th) { background: var(--bb-surface-subtle); }
+.ai-content :is(pre,code) { border-radius: var(--bb-radius-sm); }
+.ai-content code { font-size: .9em; }
+.ai-content :not(pre) > code { padding: .12em .3em; }
+.ai-content pre { padding: 1em; }
+.ai-content :is(pre,.ai-table,.katex-display,:is(p,h1,h2,h3,h4,h5,h6,li):has(.katex)) { overflow-x: auto; }
+.ai-content .katex-display { padding-block: .35em; }
+.ai-content .katex-display > .katex { min-width: max-content; }
+.ai-content table { width: 100%; font-size: .95em; }
+.ai-content :is(th,td) { padding: .5em .8em; border: 1px solid var(--bb-border); min-width: 7em; }
+.ai-content th { text-align: left; }
+
+@media print {
+   :is(body,body *):has([data-print-result]) > :not(:has([data-print-result]),[data-print-result]) { display: none !important; }
+  body:has([data-print-result]), body :has([data-print-result]), [data-print-result] {
+    display: block !important;
+    background: white !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    min-height: 0 !important;
+  }
+  [data-print-result], [data-print-result] * { color: black !important; }
+  .ai-content { max-width: none; font-size: 11pt; }
+  .ai-content pre { white-space: pre-wrap; }
+  .ai-content :is(th,td) { min-width: 0; padding: .25em; }
+  .ai-content :is(pre,.ai-table,.katex-display,:is(p,h1,h2,h3,h4,h5,h6,li):has(.katex)) { overflow: visible; }
+  .ai-content .katex-display > .katex { min-width: 0; white-space: normal; }
+}

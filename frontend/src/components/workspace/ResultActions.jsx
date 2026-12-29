@@ -1,0 +1,33 @@
+import { deckText, deckCsv } from "../../utils/flashcards";
+import { copyText, downloadText } from "../../utils/textActions";
+import { Button } from "../ui/Button";
+
+export function ResultActions({ quiz, deck, title, result, pending, onClear, onRegenerate }) {
+  const text = deck && result ? deckText(result) : result;
+
+  function download(extension) {
+    downloadText(title, extension, extension === "csv" ? deckCsv(result) : text);
+  }
+
+  const exports = [
+    [quiz ? "Copy report" : deck ? "Copy deck" : "Copy", () => copyText(text)], ["Download TXT", () => download("txt")],
+    ...(deck ? [["Download CSV", () => download("csv")]] : [
+      ...(quiz ? [] : [["Download Markdown", () => download("md")]]), ["Print / Save as PDF", () => window.print()],
+    ]),
+  ];
+  const actions = [
+    ...(quiz && !result ? [] : exports),
+    [quiz ? "Regenerate quiz" : "Regenerate", onRegenerate], [quiz ? "Clear quiz" : "Clear result", onClear],
+  ];
+  return (
+    <div className="space-y-2 print:hidden">
+      <div role="group" aria-label="Result actions" className="flex flex-wrap gap-2">
+        {actions.map(([label, action]) => (
+          <Button key={label} size="sm" variant="secondary" disabled={pending || (!quiz && !result)}
+            onClick={action}>{label}</Button>
+        ))}
+      </div>
+      {(quiz || result) && <p className="text-xs text-muted">Regenerate uses the original material, files and settings. Use Generate for edits.</p>}
+    </div>
+  );
+}

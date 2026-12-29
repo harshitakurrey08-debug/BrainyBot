@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Link, Navigate } from "react-router-dom";
 import Login from "./pages/login";
 import Register from "./pages/Register";
+import Workspace from "./pages/Workspace";
 import Dashboard from "./pages/Dashboard";
 import Appearance from "./pages/Appearance";
 import { ProtectedRoute } from "./components/layout/ProtectedRoute";
@@ -11,8 +12,13 @@ import { Card } from "./components/ui/Card";
 import { BrandLogo } from "./components/brand/BrandLogo";
 
 const pages = {
+  "/workspace": <Workspace />,
+  "/ask": <Workspace />,
+  "/tools/notes": <Workspace />,
+  "/tools/flashcards": <Workspace />,
+  "/tools/quiz": <Workspace />,
   "/dashboard": <Dashboard />,
-  "/tools/summarizer": <Dashboard />,
+  "/tools/summarizer": <Workspace />,
   "/appearance": <Appearance />,
 };
 

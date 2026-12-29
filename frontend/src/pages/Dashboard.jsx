@@ -9,7 +9,7 @@ import { BrandLogo } from "../components/brand/BrandLogo";
 import { useAuth } from "../hooks/useAuth";
 import { useAppearance } from "../hooks/useAppearance";
 import { NAV_GROUPS } from "../config/navigation";
-import api from "../api/axios";
+import { generateStudy, studyError } from "../api/aiApi";
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -35,10 +35,10 @@ export default function Dashboard() {
     setError("");
     setSummary("");
     try {
-      const response = await api.post("/ai/summarize", { text });
-      setSummary(response.data.summary);
+      const response = await generateStudy("summarize", { text });
+      setSummary(response.result);
     } catch (err) {
-      setError(err.response?.data?.error || "Unable to generate summary. Please try again.");
+      setError(studyError(err));
     } finally {
       setLoading(false);
     }
@@ -68,6 +68,7 @@ export default function Dashboard() {
               <Sparkles size={16} /> Generate summary
             </Button>
           </div>
+          <Link className="inline-block text-sm underline" to="/workspace?mode=summarize">Summarize images or multiple files</Link>
           {error && <p role="alert" className="text-(--bb-error)">{error}</p>}
           {summary && <section aria-live="polite" className="border-t pt-4">
             <h2 className="font-bold mb-3">Your summary</h2>
@@ -99,7 +100,7 @@ export default function Dashboard() {
               <div className={grid ? "grid gap-3" : "flex items-center flex-wrap gap-3"}>
                 <Icon className="text-(--tone)" />
                 <h3 className="font-bold">{label}</h3>
-                <p className="text-xs text-muted">{index ? "Under development" : "Condense your notes"}</p>
+                <p className="text-xs text-muted">{["Condense your notes", "Organize key ideas", "Build a review deck", "Create practice questions"][index]}</p>
               </div>
               <ArrowUpRight size={16} className="ml-auto shrink-0" />
             </Link>
