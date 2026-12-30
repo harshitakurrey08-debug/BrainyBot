@@ -2,15 +2,15 @@ import api from "./axios";
 
 const outputs = { ask: "answer", summarize: "summary", notes: "notes", flashcards: "flashcards", quiz: "quiz" };
 
-function validateOutput(mode, result, count) {
+export function validateOutput(mode, result, count, saved = false) {
   const readable = value => typeof value === "string" && value.trim();
   if (mode !== "quiz" && mode !== "flashcards") return readable(result);
-  if (result?.length !== count || count < 3 || count > 15) return false;
+  if (result?.length !== count || count < (saved ? 1 : 3) || count > 15) return false;
   return Array.isArray(result) && result.length && result.every(item =>
     readable(item?.question) && readable(item.answer) &&
     (mode !== "quiz" || (Array.isArray(item.options) && item.options.length === 4 &&
       item.options.every(readable) && new Set(item.options.map(value => value.trim().toLowerCase())).size === 4 &&
-      item.options.includes(item.answer) && readable(item.explanation)))
+      item.options.includes(item.answer) && ((saved && item.explanation == null) || readable(item.explanation))))
   );
 }
 

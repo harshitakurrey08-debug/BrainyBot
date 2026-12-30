@@ -2,6 +2,9 @@ import { BrowserRouter, Routes, Route, Link, Navigate } from "react-router-dom";
 import Login from "./pages/login";
 import Register from "./pages/Register";
 import Workspace from "./pages/Workspace";
+import Analytics, { AttemptPage } from "./pages/Analytics";
+import Library from "./pages/Library";
+import Account from "./pages/Account";
 import Dashboard from "./pages/Dashboard";
 import Appearance from "./pages/Appearance";
 import { ProtectedRoute } from "./components/layout/ProtectedRoute";
@@ -12,11 +15,15 @@ import { Card } from "./components/ui/Card";
 import { BrandLogo } from "./components/brand/BrandLogo";
 
 const pages = {
+  "/analytics": <Analytics />,
+  "/library": <Library />,
   "/workspace": <Workspace />,
   "/ask": <Workspace />,
   "/tools/notes": <Workspace />,
   "/tools/flashcards": <Workspace />,
   "/tools/quiz": <Workspace />,
+  "/profile": <Account key="profile" profile />,
+  "/settings": <Account key="settings" />,
   "/dashboard": <Dashboard />,
   "/tools/summarizer": <Workspace />,
   "/appearance": <Appearance />,
@@ -53,6 +60,8 @@ export default function App() {
         </Route>
         <Route element={<ProtectedRoute />}>
           <Route element={<AppShell />}>
+            <Route path="/analytics/attempts/:attemptId" element={<AttemptPage />} />
+            <Route path="/library/:sessionId" element={<Library />} />
             {NAV_GROUPS.flatMap(group => group.items).map(item => (
               <Route key={item.path} path={item.path} element={pages[item.path] ?? <Upcoming item={item} />} />
             ))}

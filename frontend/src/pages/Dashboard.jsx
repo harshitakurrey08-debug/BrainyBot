@@ -9,7 +9,10 @@ import { BrandLogo } from "../components/brand/BrandLogo";
 import { useAuth } from "../hooks/useAuth";
 import { useAppearance } from "../hooks/useAppearance";
 import { NAV_GROUPS } from "../config/navigation";
-import { generateStudy, studyError } from "../api/aiApi";
+import { useStudyRequest } from "../hooks/useStudyRequest";
+import { useStudyDefaults } from "../hooks/useStudyDefaults";
+import { ModeSettings, StudyField } from "../components/workspace/StudyFields";
+import { DashboardProgress } from "../components/DashboardProgress";
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -21,6 +24,9 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
+  const defaults = useStudyDefaults("summarize");
+  const { send } = useStudyRequest("summarize");
+  const [refresh, setRefresh] = useState(0);
   const hour = new Date().getHours();
   const greeting = hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening";
 
@@ -30,18 +36,17 @@ export default function Dashboard() {
     setError("");
   }
 
-  async function summarize() {
-    setLoading(true);
-    setError("");
-    setSummary("");
-    try {
-      const response = await generateStudy("summarize", { text });
-      setSummary(response.result);
-    } catch (err) {
-      setError(studyError(err));
-    } finally {
-      setLoading(false);
-    }
+  function summarize() {
+    if (loading || uploading || defaults.loading || !text.trim()) return;
+    send({ text, options: defaults.options, customPrompt: defaults.instructions.trim() }, {
+      start: () => { setLoading(true); setError(""); setSummary(""); },
+      success: response => {
+        setSummary(response.result);
+        setLoading(false);
+        setRefresh(value => value + 1);
+      },
+      failure: message => { setError(message); setLoading(false); },
+    });
   }
 
   return (
@@ -62,9 +67,16 @@ export default function Dashboard() {
           <h2 className="flex items-center gap-2 font-bold text-lg"><FileText size={21} className="text-accent" /> Summarize notes</h2>
           <Textarea aria-label="Study material" rows={6} placeholder="Paste your study notes here or upload a PDF or TXT file…" value={text}
             disabled={loading || uploading} onChange={e => changeText(e.target.value)} />
+          <fieldset className="grid gap-3 min-w-0" disabled={loading}>
+            <ModeSettings mode="summarize" settings={defaults.options} onChange={defaults.changeOptions} />
+            <StudyField id="dashboard-instructions" label="Custom instructions (optional)" maxLength={1000}
+              value={defaults.instructions} onChange={defaults.setInstructions} />
+          </fieldset>
+          {defaults.loading && <p role="status">Loading study preferences...</p>}
+          {defaults.error && <p role="alert">Using standard defaults. <Button variant="secondary" size="sm" onClick={defaults.retry}>Retry preferences</Button></p>}
           <div className="flex flex-wrap items-end justify-between gap-3">
             <UploadMaterial onUploadSuccess={changeText} loading={uploading} setLoading={setUploading} disabled={loading} />
-            <Button loading={loading} disabled={uploading || !text.trim()} onClick={summarize}>
+            <Button loading={loading} disabled={uploading || defaults.loading || !text.trim()} onClick={summarize}>
               <Sparkles size={16} /> Generate summary
             </Button>
           </div>
@@ -107,6 +119,7 @@ export default function Dashboard() {
           ))}
         </div>
       </section>
+      <DashboardProgress key={refresh} grid={grid} />
     </div>
   );
 }

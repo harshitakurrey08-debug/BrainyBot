@@ -4,7 +4,7 @@ import { Button } from "../ui/Button";
 import { RichContent } from "../ui/RichContent";
 import { AnswerKey } from "./QuizQuestion";
 
-export function QuizReport({ questions, result, onRetry }) {
+export function QuizReport({ notice = assessmentNotice, questions, result, onRetry, saving }) {
   const [filter, setFilter] = useState("all");
   const { mode, difficulty, total, correct, incorrect, unanswered, accuracy, scorePercent, durationMs, outcomes } = result;
   const missed = outcomes.filter(row => row.status !== "correct");
@@ -12,6 +12,7 @@ export function QuizReport({ questions, result, onRetry }) {
 
   return (
     <section data-print-result="" className="space-y-5">
+      <p className="text-sm text-muted">{result._id ? "Saved report" : "Local report · save unconfirmed"} · {result.attemptKind === "targeted" ? "Targeted retry" : "Full attempt"} · {new Date(result.completedAt).toLocaleString()}</p>
       <div className="p-4 rounded-(--bb-radius) bg-(--bb-accent-soft) print:bg-transparent space-y-3">
         <h3 className="text-lg font-bold" role="status">{result.expired ? "Time expired. Quiz submitted." : "Quiz complete"}</h3>
         <p className="capitalize text-sm">{mode} &middot; {difficulty} &middot; {total} questions</p>
@@ -24,7 +25,7 @@ export function QuizReport({ questions, result, onRetry }) {
         </div>
         <p>Accuracy among answered questions: {accuracy}%{unanswered === total && " (none answered)"}</p>
         <p>Time taken: {clockText(durationMs)}</p>
-        <p className="text-sm text-muted">{assessmentNotice}</p>
+        <p className="text-sm text-muted">{notice}</p>
       </div>
       {wrong.length ? <div className="space-y-2">
         <h3 className="font-bold">Revisit these questions</h3>
@@ -33,10 +34,10 @@ export function QuizReport({ questions, result, onRetry }) {
         </div>)}
       </div> : <p>{unanswered ? "Try the unanswered questions to finish your review." : "You answered every question correctly."}</p>}
       <div className="flex flex-wrap gap-2 print:hidden">
-        {!!missed.length && <Button size="sm" onClick={() => onRetry(missed.map(row => row.id))}>
+        {!!missed.length && result._id && <Button size="sm" onClick={() => onRetry(missed.map(row => row.id), result._id)}>
           Retry missed ({missed.length})
         </Button>}
-        <Button variant="secondary" size="sm" onClick={() => onRetry(questions.map((_, i) => i))}>Retake full quiz</Button>
+        <Button disabled={saving} variant="secondary" size="sm" onClick={() => onRetry(questions.map((_, i) => i))}>Retake full quiz</Button>
       </div>
       <h3 className="text-lg font-bold">Answer review</h3>
       <div className="flex flex-wrap gap-2 print:hidden" role="group" aria-label="Filter review">
@@ -46,13 +47,13 @@ export function QuizReport({ questions, result, onRetry }) {
         ))}
       </div>
       {filter !== "all" && !result[filter] && <p className="print:hidden">No {filter} questions.</p>}
-      {outcomes.map(({ id, selected, status, flagged }) => (
+      {outcomes.map(({ id, selected, correctOption, status, flagged }) => (
         <section key={id} className={"border-t pt-4 space-y-3 " + (filter !== "all" && status !== filter ? "hidden print:block" : "")}>
           <h4 className="font-bold capitalize">Q{id + 1} &middot; {status}{flagged && " (flagged)"}</h4>
           <RichContent text={questions[id].question} />
           <p className="font-semibold">Your answer</p>
           <RichContent text={questions[id].options[selected] ?? "Unanswered"} />
-          <AnswerKey question={questions[id]} />
+          <AnswerKey question={{ ...questions[id], answer: questions[id].options[correctOption] }} />
         </section>
       ))}
     </section>

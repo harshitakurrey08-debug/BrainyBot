@@ -1,3 +1,5 @@
+import { useLibraryRead } from "../../hooks/useLibrary";
+import { useDeckSync } from "../../hooks/useLearningSync";
 import { useId, useState } from "react";
 import { ArrowLeft, ArrowRight, RotateCcw, Shuffle } from "lucide-react";
 import { Button } from "../ui/Button";
@@ -29,10 +31,21 @@ function Progress({ total, ratings }) {
   );
 }
 
-export function FlashcardStudio({ cards }) {
+export function FlashcardStudio({ cards, sessionId }) {
+  const request = useLibraryRead(sessionId ? "/sessions/" + sessionId + "/flashcard-progress" : null);
+  if (request.error) return <div role="alert" className="space-y-2">
+    <p>Could not load ratings. {request.error}</p>
+    <Button onClick={request.retry}>Retry loading</Button>
+  </div>;
+  if (sessionId && !request.data) return <p role="status">Loading saved progress…</p>;
+  return <Deck cards={cards} sessionId={sessionId} initial={request.data?.progress ?? { ratings: [], revision: 0 }}
+    reload={request.retry} />;
+}
+
+function Deck({ cards, sessionId, initial, reload }) {
   const faceId = useId();
   const [order, setOrder] = useState(() => cards.map((_, i) => i));
-  const [ratings, setRatings] = useState({});
+  const { ratings, update: setRatings, status, retry } = useDeckSync(sessionId, initial);
   const [review, setReview] = useState(false);
   const [browse, setBrowse] = useState(false);
   const [index, setIndex] = useState(0);
@@ -72,6 +85,13 @@ export function FlashcardStudio({ cards }) {
 
   return (
     <section aria-label="Flashcard studio" className="flash-studio space-y-4">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <p role={status.failed ? "alert" : "status"}>{sessionId ? status.message : "Local practice only. No saved deck ID."}</p>
+        {status.failed && !status.conflict && <Button size="sm" onClick={retry}>Retry save</Button>}
+        {status.failed && <Button size="sm" variant="secondary" onClick={() => {
+          if (window.confirm("Discard local edits and reload the latest saved ratings?")) reload();
+        }}>Reload saved ratings</Button>}
+      </div>
       <Progress total={cards.length} ratings={ratings} />
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant={browse ? "secondary" : "primary"} aria-pressed={!browse}
@@ -110,7 +130,7 @@ export function FlashcardStudio({ cards }) {
         </div>
         {revealed && <div className="flex flex-wrap gap-2" role="group" aria-label="Rate your recall">
           {Object.entries(labels).map(([value, label]) => (
-            <Button key={value} className="flex-1" aria-pressed={ratings[current] === value}
+            <Button key={value} disabled={status.failed} className="flex-1" aria-pressed={ratings[current] === value}
               variant={ratings[current] === value ? "primary" : "outline"} onClick={() => rate(value)}>{label}</Button>
           ))}
         </div>}
@@ -127,7 +147,8 @@ export function FlashcardStudio({ cards }) {
         <Button size="sm" variant="secondary" disabled={!learning.length} onClick={() => practice(!review)}>
           {review ? "Return to full deck" : "Review still learning (" + learning.length + ")"}
         </Button>
-        <Button size="sm" variant="outline" onClick={() => {
+        <Button size="sm" variant="outline" disabled={status.failed} onClick={() => {
+          if (!window.confirm("Reset all ratings for this deck and restart practice?")) return;
           setRatings({});
           setOrder(cards.map((_, i) => i));
           practice(false);

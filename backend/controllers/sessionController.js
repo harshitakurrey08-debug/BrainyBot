@@ -1,33 +1,37 @@
-const mongoose = require("mongoose");
+const QuizAttempt = require("../models/QuizAttempt");
+const FlashcardProgress = require("../models/FlashcardProgress");
 const Session = require("../models/Session");
-const { MAX_INPUT_CHARS } = require("../utils/aiService");
+const Subject = require("../models/Subject");
+const { MAX_INPUT_CHARS, AIError } = require("../utils/aiService");
+const { _validators: validators } = require("./aiController");
+const { listing, VALID_SESSION_TYPES } = require("../utils/sessionListing");
+const {
+    fields, identifier, invalid, required, parsePagination, pageInfo, transaction,
+    DEFAULT_PAGE, DEFAULT_LIMIT, MAX_LIMIT, MAX_TIME_MS,
+} = require("../utils/library");
 
-const VALID_SESSION_TYPES = new Set(["summary", "flashcards", "quiz", "notes", "ask"]);
-const DEFAULT_PAGE = 1;
-const DEFAULT_LIMIT = 20;
-const MAX_LIMIT = 50;
-
-function parsePagination(query = {}) {
-    let page = DEFAULT_PAGE;
-    let limit = DEFAULT_LIMIT;
-
-    if (query.page !== undefined) {
-        const parsedPage = Number(query.page);
-        if (!Number.isInteger(parsedPage) || parsedPage < 1) {
-            return { error: "Query parameter 'page' must be a positive integer.", code: "INVALID_PAGINATION" };
-        }
-        page = parsedPage;
+function manualOutput(type, output) {
+    if (type !== "quiz" && type !== "flashcards") {
+        if (typeof output !== "string" || !output.trim()) invalid("A text output is required.");
+        return output;
     }
-
-    if (query.limit !== undefined) {
-        const parsedLimit = Number(query.limit);
-        if (!Number.isInteger(parsedLimit) || parsedLimit < 1) {
-            return { error: "Query parameter 'limit' must be a positive integer.", code: "INVALID_PAGINATION" };
-        }
-        limit = Math.min(parsedLimit, MAX_LIMIT);
+    if (!Array.isArray(output) || !output.length || output.length > validators.MAX_ITEM_COUNT) {
+        invalid("Expected 1-15 questions.", "INVALID_OUTPUT");
     }
-
-    return { page, limit, skip: (page - 1) * limit };
+    for (const item of output) {
+        fields(item, type === "quiz" ? ["question", "options", "answer", "explanation"] : ["question", "answer"]);
+        if (Object.hasOwn(item, "explanation") && (typeof item.explanation !== "string" || !item.explanation.trim())) {
+            invalid("Invalid explanation.", "INVALID_OUTPUT");
+        }
+    }
+    // Reuse the generation validators, allowing older quizzes without explanations.
+    const parse = type === "quiz" ? validators.parseAndValidateQuiz : validators.parseAndValidateFlashcards;
+    try {
+        return parse(JSON.stringify(output));
+    } catch (err) {
+        if (err instanceof AIError) invalid("Invalid questions or answers.", "INVALID_OUTPUT");
+        throw err;
+    }
 }
 
 function validateCreateSessionInput(body) {
@@ -35,6 +39,7 @@ function validateCreateSessionInput(body) {
         return { error: "type, inputText and output are required.", code: "INVALID_INPUT" };
     }
 
+    fields(body, ["type", "inputText", "output"]);
     const { type, inputText, output } = body;
 
     if (typeof type !== "string" || !VALID_SESSION_TYPES.has(type)) {
@@ -60,7 +65,7 @@ function validateCreateSessionInput(body) {
         return { error: "output is required.", code: "INVALID_INPUT" };
     }
 
-    return { type, inputText: cleanInputText, output };
+    return { type, inputText: cleanInputText, output: manualOutput(type, output) };
 }
 
 // Create a new session
@@ -76,6 +81,8 @@ exports.createSession = async (req, res, next) => {
 
         const session = await Session.create({
             user: req.userId,
+            source: "manual",
+            schemaVersion: 1,
             type: validation.type,
             inputText: validation.inputText,
             output: validation.output,
@@ -90,116 +97,70 @@ exports.createSession = async (req, res, next) => {
     }
 };
 
-// Get paginated sessions of logged-in user (newest first)
-exports.getSessions = async (req, res, next) => {
-    try {
-        const pagination = parsePagination(req.query);
-        if (pagination.error) {
-            return res.status(400).json({
-                error: pagination.error,
-                code: pagination.code,
-            });
-        }
-
-        const filter = { user: req.userId };
-
-        // Optional filter by session type (?type=summary|flashcards|quiz|notes|ask)
-        if (req.query.type !== undefined) {
-            if (typeof req.query.type !== "string" || !VALID_SESSION_TYPES.has(req.query.type)) {
-                return res.status(400).json({
-                    error: "Query parameter 'type' must be one of: summary, flashcards, quiz, notes, ask.",
-                    code: "INVALID_SESSION_TYPE",
-                });
-            }
-            filter.type = req.query.type;
-        }
-
-        const [sessions, total] = await Promise.all([
-            Session.find(filter)
-                .sort({ createdAt: -1 })
-                .skip(pagination.skip)
-                .limit(pagination.limit),
-            Session.countDocuments(filter),
-        ]);
-
-        const totalPages = Math.ceil(total / pagination.limit);
-
-        return res.json({
-            sessions,
-            pagination: {
-                page: pagination.page,
-                limit: pagination.limit,
-                total,
-                totalPages,
-                hasMore: pagination.page < totalPages,
-            },
-        });
-    } catch (err) {
-        return next(err);
-    }
+exports.getSessions = async (req, res) => {
+    const { filter, options, pipeline, settings } = listing(req.userId, req.query);
+    const [sessions, total] = await Promise.all([
+        Session.aggregate(pipeline).option(settings),
+        Session.countDocuments(filter).maxTimeMS(MAX_TIME_MS),
+    ]);
+    res.json({ sessions, pagination: pageInfo(options, total) });
 };
 
-// Get one session by ID (owner-scoped)
-exports.getSessionById = async (req, res, next) => {
-    try {
-        const { id } = req.params;
+function owned(req) {
+    return { _id: identifier(req.params.id, "session"), user: req.userId };
+}
 
-        if (!mongoose.isValidObjectId(id)) {
-            return res.status(400).json({
-                error: "Invalid session ID format.",
-                code: "INVALID_SESSION_ID",
-            });
-        }
-
-        const session = await Session.findOne({
-            _id: id,
-            user: req.userId,
-        });
-
-        if (!session) {
-            return res.status(404).json({
-                error: "Session not found.",
-                code: "SESSION_NOT_FOUND",
-            });
-        }
-
-        return res.json({ session });
-    } catch (err) {
-        return next(err);
-    }
+exports.getSessionById = async (req, res) => {
+    const session = await Session.findOne(owned(req)).maxTimeMS(MAX_TIME_MS);
+    res.json({ session: required(session, "Session") });
 };
 
-// Delete one session by ID (owner-scoped)
-exports.deleteSession = async (req, res, next) => {
-    try {
-        const { id } = req.params;
-
-        if (!mongoose.isValidObjectId(id)) {
-            return res.status(400).json({
-                error: "Invalid session ID format.",
-                code: "INVALID_SESSION_ID",
-            });
-        }
-
-        const deleted = await Session.findOneAndDelete({
-            _id: id,
-            user: req.userId,
-        });
-
-        if (!deleted) {
-            return res.status(404).json({
-                error: "Session not found.",
-                code: "SESSION_NOT_FOUND",
-            });
-        }
-
-        return res.json({
-            message: "Session deleted successfully",
-            deletedId: deleted._id,
-        });
-    } catch (err) {
-        return next(err);
+exports.updateSession = async (req, res) => {
+    const filter = owned(req);
+    fields(req.body, ["title", "bookmarked", "subject"]);
+    const { title, bookmarked, subject } = req.body;
+    const update = {};
+    if (title !== undefined) {
+        if (typeof title !== "string" || !title.trim() || title.trim().length > 150) invalid("Invalid title.");
+        update.title = title.trim();
     }
+    if (bookmarked !== undefined) {
+        if (typeof bookmarked !== "boolean") invalid("Invalid bookmark.");
+        update.bookmarked = bookmarked;
+    }
+    if (subject !== undefined) update.subject = subject === null ? null : identifier(subject, "subject");
+
+    async function apply(session) {
+        if (update.subject) {
+            // A snapshot read alone would permit concurrent deletion. Force a write conflict.
+            const lock = await Subject.updateOne({ _id: update.subject, user: req.userId },
+                { $inc: { assignmentRevision: 1 } }, { session, timestamps: false, maxTimeMS: MAX_TIME_MS });
+            required(lock.matchedCount, "Subject");
+        }
+        const result = await Session.findOneAndUpdate(filter, { $set: update },
+            { session, returnDocument: "after", runValidators: true, maxTimeMS: MAX_TIME_MS });
+        return required(result, "Session");
+    }
+    const session = update.subject ? await transaction(apply) : await apply();
+    res.json({ message: "Session updated successfully", session });
+};
+
+exports.deleteSession = async (req, res) => {
+    fields(req.query, [], false);
+    if (req.body !== undefined) fields(req.body, [], false);
+    const key = owned(req);
+    const { type } = required(await Session.findOne(key).select("type").maxTimeMS(MAX_TIME_MS), "Session");
+    const dependent = type === "quiz" ? QuizAttempt : type === "flashcards" ? FlashcardProgress : null;
+
+    async function remove(session) {
+        // Parent first: racing child writes must conflict here or see a missing session.
+        const options = { session, maxTimeMS: MAX_TIME_MS };
+        const row = required(await Session.findOneAndDelete({ ...key, type }, options), "Session");
+        if (dependent) await dependent.deleteMany({ user: key.user, session: key._id }, options);
+        return row;
+    }
+    const deleted = dependent ? await transaction(remove) : await remove();
+    res.json({ message: "Session deleted successfully", deletedId: deleted._id });
 };
 
 exports._helpers = {

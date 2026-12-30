@@ -18,16 +18,17 @@ export function ResultActions({ quiz, deck, title, result, pending, onClear, onR
   const actions = [
     ...(quiz && !result ? [] : exports),
     [quiz ? "Regenerate quiz" : "Regenerate", onRegenerate], [quiz ? "Clear quiz" : "Clear result", onClear],
-  ];
+  ].filter(([, action]) => action);
+  if (!actions.length) return null;
   return (
     <div className="space-y-2 print:hidden">
       <div role="group" aria-label="Result actions" className="flex flex-wrap gap-2">
         {actions.map(([label, action]) => (
           <Button key={label} size="sm" variant="secondary" disabled={pending || (!quiz && !result)}
-            onClick={action}>{label}</Button>
+            data-replace-study={action === onClear || action === onRegenerate ? "" : undefined} onClick={action}>{label}</Button>
         ))}
       </div>
-      {(quiz || result) && <p className="text-xs text-muted">Regenerate uses the original material, files and settings. Use Generate for edits.</p>}
+      {onRegenerate && (quiz || result) && <p className="text-xs text-muted">Regenerate uses the original material, files and settings. Use Generate for edits.</p>}
     </div>
   );
 }

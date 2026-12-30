@@ -28,17 +28,18 @@ export function finishAttempt(attempt, questions, now) {
 
 export const assessmentNotice = "AI-generated practice assessment. This quiz has not been formally validated.";
 
-export function reportText(result, questions) {
+export function reportText(result, questions, notice = assessmentNotice) {
   const { mode, difficulty, scorePercent, accuracy, correct, total, incorrect, unanswered, durationMs } = result;
   return [
-    "BrainyBot Quiz Studio", assessmentNotice, mode + " / " + difficulty,
+    "BrainyBot Quiz Studio", result._id ? "Saved report" : "Local report · save unconfirmed",
+    result.attemptKind === "targeted" ? "Targeted retry" : "Full attempt", notice, mode + " / " + difficulty,
     "Score: " + correct + "/" + total + " (" + scorePercent + "%)",
     "Correct: " + correct + " | Incorrect: " + incorrect + " | Unanswered: " + unanswered,
     "Accuracy among answered questions: " + accuracy + "%", "Time taken: " + clockText(durationMs),
-    ...result.outcomes.map(({ id, selected, status }) => {
+    ...result.outcomes.map(({ id, selected, correctOption, status }) => {
       const q = questions[id];
       return ["", "Q" + (id + 1) + " (" + status + ") " + q.question,
-        "Your answer: " + (q.options[selected] ?? "Unanswered"), "Correct answer: " + q.answer,
+        "Your answer: " + (q.options[selected] ?? "Unanswered"), "Correct answer: " + q.options[correctOption],
         "Explanation: " + (q.explanation || "Unavailable for this question.")].join("\n");
     }),
   ].join("\n");

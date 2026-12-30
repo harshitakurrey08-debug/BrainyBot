@@ -14,7 +14,7 @@ export function ModeSettings({ mode, settings, onChange }) {
     return (
       <label className="grid flex-1 gap-2 font-medium text-sm">{label}
         <select className="bg-(--bb-surface-subtle) border rounded-(--bb-radius-sm) h-10 px-3"
-          name={key} value={settings[key]} onChange={e => onChange({ ...settings,
+          name={key} value={settings[key]} onChange={e => onChange({
             [key]: key === "count" ? Number(e.target.value) : e.target.value })}>
           {values.map(value => <option key={value} value={value}>
             {value === "exam_prep" ? "Exam preparation" : String(value).replace(/^./, c => c.toUpperCase())}

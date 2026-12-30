@@ -1,3 +1,4 @@
+import { useAuth } from "../../hooks/useAuth";
 import { useEffect } from "react";
 import { NavLink } from "react-router-dom";
 import { ChevronsLeft, ChevronsRight, X } from "lucide-react";
@@ -7,6 +8,7 @@ import { Tooltip } from "../ui/Tooltip";
 import { cn } from "../../utils/cn";
 
 function SidebarNavContent({ collapsed, onNavigate, isMobile, onCloseMobile, onToggleCollapse }) {
+  const { user } = useAuth();
   return (
     <div className="flex flex-col h-full">
       {/* Brand header */}
@@ -119,7 +121,10 @@ function SidebarNavContent({ collapsed, onNavigate, isMobile, onCloseMobile, onT
                 >
                   <Icon className="h-[18px] w-[18px] shrink-0" />
                   {(!collapsed || isMobile) && (
-                    <span className="truncate">{item.label}</span>
+                    <span className="min-w-0 truncate">
+                      {item.label}
+                      {item.path === "/profile" && <span className="block truncate text-xs text-muted">{user?.name}</span>}
+                    </span>
                   )}
                 </NavLink>
               );

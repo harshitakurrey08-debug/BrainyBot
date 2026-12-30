@@ -19,7 +19,7 @@ const prompts = [
 ];
 const followUps = ["Explain more simply", "Give another example", "Explain the previous step", "Summarize the key points"];
 
-export function AskChat({ send, cancel }) {
+export function AskChat({ send, cancel, defaultPrompt = "", loadingDefaults }) {
   const [turns, setTurns] = useState([]);
   const [pending, setPending] = useState(null);
   const [editing, setEditing] = useState(false);
@@ -27,7 +27,8 @@ export function AskChat({ send, cancel }) {
   const [notice, setNotice] = useState("");
   const [question, setQuestion] = useState("");
   const [material, setMaterial] = useState("");
-  const [instructions, setInstructions] = useState("");
+  const [draftPrompt, setInstructions] = useState(null);
+  const instructions = draftPrompt ?? defaultPrompt;
   const [attachments, setAttachments] = useState([]);
   const [checking, setChecking] = useState(false);
   const [reset, setReset] = useState(0);
@@ -37,9 +38,9 @@ export function AskChat({ send, cancel }) {
   const text = [question.trim(), material.trim()].filter(Boolean).join("\n\n");
   const length = combinedLength(text, attachments);
   const tooLong = length > TEXT_LIMIT;
-  const disabled = checking || tooLong || (!text && !attachments.length && !instructions.trim());
+  const disabled = loadingDefaults || checking || tooLong || (!text && !attachments.length && !draftPrompt?.trim());
 
-  const hasConversation = !!(turns.length || pending || question || material || instructions || attachments.length);
+  const hasConversation = !!(turns.length || pending || question || material || draftPrompt || attachments.length);
   useEffect(() => {
     if (!hasConversation) return;
     function warnOnLeave(event) {
@@ -62,7 +63,7 @@ export function AskChat({ send, cancel }) {
     setEditing(false);
     setQuestion("");
     setMaterial("");
-    setInstructions("");
+    setInstructions(null);
     setAttachments([]);
   }
 
@@ -80,7 +81,7 @@ export function AskChat({ send, cancel }) {
   }
 
   function editLatest() {
-    if ((question || material || instructions || attachments.length) &&
+    if ((question || material || draftPrompt || attachments.length) &&
         !window.confirm("Replace your current draft with the last question?")) return;
     const saved = latest.current;
     setEditing(true);
@@ -199,6 +200,7 @@ export function AskChat({ send, cancel }) {
               if (!event.repeat) event.currentTarget.form.requestSubmit();
             }} />
           <p id="chat-hint" className="text-xs text-muted">Enter to send &middot; Shift+Enter for a new line &middot; {length.toLocaleString()} / 25,000 including TXT files</p>
+          {instructions && <p className="text-xs text-muted wrap-anywhere">Instruction for this message &middot; {instructions}</p>}
           <details key={reset} className="min-w-0">
             <summary className="text-sm cursor-pointer font-medium">Study material and custom instructions (optional)</summary>
             <div className="grid gap-3 pt-3">

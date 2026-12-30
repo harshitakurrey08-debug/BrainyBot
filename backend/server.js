@@ -8,7 +8,7 @@ const uploadRoutes = require("./routes/uploadRoutes");
 const connectDB = require("./config/db");
 const authRoutes = require("./routes/authRoutes");
 const sessionRoutes = require("./routes/sessionRoutes");
-const { authLimiter, aiLimiter } = require("./middleware/rateLimiters");
+const { authLimiter, aiLimiter, managementLimiter } = require("./middleware/rateLimiters");
 const { notFoundHandler, errorHandler } = require("./middleware/errorMiddleware");
 
 const DEFAULT_CORS_ORIGINS = [
@@ -48,6 +48,15 @@ app.use(
     })
 );
 
+// Parse small management payloads before the general JSON parser consumes the body.
+app.use(["/api/subjects", "/api/sessions", "/api/quiz-attempts"], managementLimiter);
+app.use(["/api/analytics", "/api/auth/preferences"], managementLimiter, express.json({ limit: "4kb" }));
+app.patch("/api/auth/profile", managementLimiter, express.json({ limit: "4kb" }));
+app.use("/api/subjects", express.json({ limit: "8kb" }));
+app.post("/api/sessions/:id/quiz-attempts", express.json({ limit: "16kb" }));
+app.put("/api/sessions/:id/flashcard-progress", express.json({ limit: "8kb" }));
+app.patch("/api/sessions/:id", express.json({ limit: "4kb" }));
+
 // Sized to comfortably handle up to MAX_INPUT_CHARS (25,000 chars) including UTF-8 JSON overhead.
 app.use(express.json({ limit: "256kb" }));
 
@@ -58,7 +67,10 @@ app.use("/api/ai", aiLimiter, aiRoutes);
 
 app.use("/api/files", uploadRoutes);
 app.use("/api/auth", authRoutes);
+app.use("/api/analytics", require("./routes/analyticsRoutes"));
 app.use("/api/sessions", sessionRoutes);
+app.use("/api/quiz-attempts", require("./routes/quizAttemptRoutes"));
+app.use("/api/subjects", require("./routes/subjectRoutes"));
 
 // Root health check endpoint
 app.get("/", (req, res) => {

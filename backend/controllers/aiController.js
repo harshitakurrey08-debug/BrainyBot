@@ -629,6 +629,8 @@ exports.summarize = async (req, res) => {
         const meta = buildSessionMeta(input.attachmentMeta, input.customPrompt, { length });
         const session = await Session.create({
             user: req.userId,
+            source: "ai",
+            schemaVersion: 1,
             type: "summary",
             inputText: input.sessionInputText,
             output: result,
@@ -680,6 +682,8 @@ exports.notes = async (req, res) => {
         const meta = buildSessionMeta(input.attachmentMeta, input.customPrompt, { style });
         const session = await Session.create({
             user: req.userId,
+            source: "ai",
+            schemaVersion: 1,
             type: "notes",
             inputText: input.sessionInputText,
             output: result,
@@ -731,6 +735,8 @@ exports.flashcards = async (req, res) => {
         const meta = buildSessionMeta(input.attachmentMeta, input.customPrompt, { count, difficulty });
         const session = await Session.create({
             user: req.userId,
+            source: "ai",
+            schemaVersion: 1,
             type: "flashcards",
             inputText: input.sessionInputText,
             output: flashcards,
@@ -786,6 +792,8 @@ exports.quiz = async (req, res) => {
         const meta = buildSessionMeta(input.attachmentMeta, input.customPrompt, { count, difficulty });
         const session = await Session.create({
             user: req.userId,
+            source: "ai",
+            schemaVersion: 1,
             type: "quiz",
             inputText: input.sessionInputText,
             output: quiz,
@@ -843,6 +851,8 @@ exports.ask = async (req, res) => {
 
         const session = await Session.create({
             user: req.userId,
+            source: "ai",
+            schemaVersion: 1,
             type: "ask",
             inputText: input.sessionInputText,
             output: result,

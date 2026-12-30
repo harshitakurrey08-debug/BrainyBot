@@ -1,3 +1,4 @@
+import { useStudyDefaults } from "../hooks/useStudyDefaults";
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { FileText, Layers, ListChecks, MessageSquare, NotebookPen } from "lucide-react";
@@ -20,12 +21,6 @@ const modes = [
   { id: "quiz", label: "Quiz", icon: ListChecks, title: "Quiz Studio", path: "/tools/quiz" },
 ];
 
-const defaults = {
-  summarize: { length: "medium" },
-  notes: { style: "detailed" },
-  flashcards: { count: 5, difficulty: "medium" },
-  quiz: { count: 5, difficulty: "medium" },
-};
 
 export default function Workspace() {
   const navigate = useNavigate();
@@ -34,9 +29,9 @@ export default function Workspace() {
   const active = modes.find(m => pathname === "/workspace" ? m.id === selected : m.path === pathname) || modes[0];
   const mode = active.id;
   const [material, setMaterial] = useState("");
-  const [instructions, setInstructions] = useState("");
+  const defaults = useStudyDefaults(mode);
+  const { instructions, setInstructions, options } = defaults;
   const [attachments, setAttachments] = useState([]);
-  const [settings, setSettings] = useState(defaults);
   const [checking, setChecking] = useState(false);
   const [generation, setGeneration] = useState({ mode });
   const advanced = mode !== "ask";
@@ -47,13 +42,13 @@ export default function Workspace() {
   const text = material.trim();
   const length = combinedLength(text, attachments);
   const invalid = length > TEXT_LIMIT ? "Shorten the text or remove a TXT file to stay within 25,000 characters."
-    : !text && !instructions.trim() && !attachments.length ? "Add study material, an attachment or instructions." : "";
+    : !text && !defaults.hasCustomText && !attachments.length ? "Add study material, an attachment or instructions." : "";
 
   function generate(event) {
     event.preventDefault();
-    if (checking || invalid) return;
+    if (checking || defaults.loading || invalid) return;
     run({
-      text, customPrompt: instructions, options: settings[mode], files: attachments.map(item => item.file),
+      text, customPrompt: instructions, options, files: attachments.map(item => item.file),
     });
   }
 
@@ -79,7 +74,9 @@ export default function Workspace() {
           </Button>
         ))}
       </div>
-      {mode === "ask" ? <AskChat send={send} cancel={cancel} /> : (
+      {defaults.loading && <p role="status">Loading study preferences...</p>}
+      {defaults.error && <p role="alert">Using standard defaults. <Button size="sm" variant="outline" onClick={defaults.retry}>Retry preferences</Button></p>}
+      {mode === "ask" ? <AskChat send={send} cancel={cancel} defaultPrompt={defaults.instruction} loadingDefaults={defaults.loading} /> : (
       <div className="grid items-start gap-5 xl:grid-cols-2">
         <Card className="p-4 sm:p-5 min-w-0">
           <form onSubmit={generate} className="grid gap-4">
@@ -93,12 +90,12 @@ export default function Workspace() {
               {mode === "notes" && <NotePresets onSelect={setInstructions} />}
               <StudyField id="instructions" label={"Custom instructions (optional) · " + instructions.length + "/1,000"}
                 value={instructions} onChange={setInstructions} maxLength={1000} placeholder="Focus on key definitions and give examples…" />
-              <ModeSettings mode={mode} settings={settings[mode]} onChange={value => setSettings({ ...settings, [mode]: value })} />
+              <ModeSettings mode={mode} settings={options} onChange={defaults.changeOptions} />
             </fieldset>
             {invalid && <p role="status" className="text-sm text-muted">{invalid}</p>}
             {error && <ErrorState title="Generation failed" message={error} />}
             {generation.cancelled && <p role="status" className="text-sm text-muted">Request cancelled here. The server may still finish processing it.</p>}
-            <GenerateAction pending={pending} disabled={checking || !!invalid}
+            <GenerateAction pending={pending} disabled={checking || defaults.loading || !!invalid}
               label="Generate"
               onCancel={() => {
                 cancel();

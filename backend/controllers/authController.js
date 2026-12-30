@@ -13,6 +13,10 @@ function normalizeEmail(email) {
     return email.trim().toLowerCase();
 }
 
+function validName(name) {
+    return typeof name === "string" && name.length >= MIN_NAME_LENGTH && name.length <= MAX_NAME_LENGTH;
+}
+
 function validateRegisterInput(body) {
     if (!body || typeof body !== "object") {
         return { error: "Please provide name, email and password.", code: "INVALID_INPUT" };
@@ -31,7 +35,7 @@ function validateRegisterInput(body) {
         return { error: "Please provide name, email and password.", code: "INVALID_INPUT" };
     }
 
-    if (cleanName.length < MIN_NAME_LENGTH || cleanName.length > MAX_NAME_LENGTH) {
+    if (!validName(cleanName)) {
         return {
             error: `Name must be between ${MIN_NAME_LENGTH} and ${MAX_NAME_LENGTH} characters.`,
             code: "INVALID_NAME",
@@ -210,6 +214,7 @@ exports.getProfile = async (req, res, next) => {
 };
 
 exports._validators = {
+    validName,
     normalizeEmail,
     validateRegisterInput,
     validateLoginInput,

@@ -1,3 +1,4 @@
+const { LibraryError } = require("../utils/library");
 const { AIError } = require("../utils/aiService");
 
 const CUSTOM_UPLOAD_ERROR_CODES = new Set([
@@ -20,6 +21,13 @@ function notFoundHandler(req, res) {
 function errorHandler(err, req, res, next) {
     if (res.headersSent) {
         return next(err);
+    }
+
+    if (err instanceof LibraryError) {
+        return res.status(err.statusCode).json({ error: err.message, code: err.code });
+    }
+    if (err?.code === 50) {
+        return res.status(503).json({ error: "Database operation timed out.", code: "DATABASE_TIMEOUT" });
     }
 
     // Preserve Gemini / AI service error codes and safe user-facing messages.
@@ -135,9 +143,6 @@ function errorHandler(err, req, res, next) {
 
     // Log safe metadata only (never request bodies, tokens, credentials, or study notes).
     console.error(`[Error Handler] ${req.method} ${req.path} -> ${err?.name || "Error"} (${err?.code || "no-code"})`);
-    if (process.env.NODE_ENV !== "production" && err?.stack) {
-        console.error(err.stack);
-    }
 
     return res.status(500).json({
         error: "An unexpected server error occurred.",

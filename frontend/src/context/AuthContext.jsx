@@ -104,6 +104,12 @@ export function AuthProvider({ children }) {
     setAuthError("");
   }, [clearSession]);
 
+  const applyProfile = useCallback(profile => {
+    setUser(current => current && (current.id ?? current._id) === profile.id
+      ? { ...current, name: profile.name, createdAt: profile.createdAt }
+      : current);
+  }, []);
+
   const value = useMemo(
     () => ({
       token,
@@ -117,8 +123,9 @@ export function AuthProvider({ children }) {
       register,
       logout,
       refreshProfile,
+      applyProfile,
     }),
-    [token, user, isLoading, authError, login, register, logout, refreshProfile]
+    [token, user, isLoading, authError, login, register, logout, refreshProfile, applyProfile]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -24,7 +24,16 @@ const aiLimiter = rateLimit({
     },
 });
 
+const managementLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: 120,
+    standardHeaders: "draft-7",
+    legacyHeaders: false,
+    message: { error: "Too many library requests. Please wait a minute.", code: "RATE_LIMIT_EXCEEDED" },
+});
+
 module.exports = {
+    managementLimiter,
     authLimiter,
     aiLimiter,
 };
