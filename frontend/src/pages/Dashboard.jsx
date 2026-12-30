@@ -62,19 +62,19 @@ export default function Dashboard() {
         </h1>
         <p className="mt-2 text-muted">Your knowledge. Your workspace. Your way.</p>
       </header>
-      <div className={grid ? "grid gap-5 xl:grid-cols-[2fr_1fr]" : "grid gap-5"}>
-        <Card className="min-w-0 p-5 space-y-4">
+      <div className={grid ? "grid gap-4 xl:grid-cols-[2fr_1fr]" : "grid gap-5"}>
+        <Card className="min-w-0 p-4 sm:p-5 space-y-3">
           <h2 className="flex items-center gap-2 font-bold text-lg"><FileText size={21} className="text-accent" /> Summarize notes</h2>
-          <Textarea aria-label="Study material" rows={6} placeholder="Paste your study notes here or upload a PDF or TXT file…" value={text}
+          <Textarea aria-label="Study material" rows={5} placeholder="Paste your study notes here or upload a PDF or TXT file…" value={text}
             disabled={loading || uploading} onChange={e => changeText(e.target.value)} />
-          <fieldset className="grid gap-3 min-w-0" disabled={loading}>
+          <fieldset className="grid gap-3 min-w-0 sm:grid-cols-[1fr_2fr] sm:items-start" disabled={loading}>
             <ModeSettings mode="summarize" settings={defaults.options} onChange={defaults.changeOptions} />
             <StudyField id="dashboard-instructions" label="Custom instructions (optional)" maxLength={1000}
               value={defaults.instructions} onChange={defaults.setInstructions} />
           </fieldset>
           {defaults.loading && <p role="status">Loading study preferences...</p>}
           {defaults.error && <p role="alert">Using standard defaults. <Button variant="secondary" size="sm" onClick={defaults.retry}>Retry preferences</Button></p>}
-          <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
             <UploadMaterial onUploadSuccess={changeText} loading={uploading} setLoading={setUploading} disabled={loading} />
             <Button loading={loading} disabled={uploading || defaults.loading || !text.trim()} onClick={summarize}>
               <Sparkles size={16} /> Generate summary
@@ -87,13 +87,13 @@ export default function Dashboard() {
             <p className="whitespace-pre-wrap wrap-anywhere text-sm leading-7">{summary}</p>
           </section>}
         </Card>
-        <div className="grid gap-4 content-start">
-          <Card className="p-6 space-y-4 bg-linear-to-br from-transparent to-(--bb-accent-soft)">
+        <div className="grid min-w-0 gap-4 content-start sm:grid-cols-2 xl:grid-cols-1">
+          <Card className="p-4 sm:p-5 space-y-3 bg-linear-to-br from-transparent to-(--bb-accent-soft)">
             <BrandLogo size="lg" showTagline />
             <p className="text-sm leading-6 text-muted">Turn your study material into a concise summary. Review the extracted text before generating.</p>
           </Card>
           <Link to="/appearance">
-            <Card interactive className="p-5 flex items-center gap-3">
+            <Card interactive className="p-4 sm:p-5 flex items-center gap-3">
               <Palette className="text-accent" />
               <div className="flex-1"><h2 className="font-bold">Appearance Studio</h2><p className="text-sm text-muted">{activeTheme.name} · 16 themes</p></div>
               <ArrowUpRight size={18} />

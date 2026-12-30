@@ -22,9 +22,11 @@ export function ResultActions({ quiz, deck, title, result, pending, onClear, onR
   if (!actions.length) return null;
   return (
     <div className="space-y-2 print:hidden">
-      <div role="group" aria-label="Result actions" className="flex flex-wrap gap-2">
+      <div role="group" aria-label="Result actions"
+        className={quiz && result ? "grid grid-cols-2 sm:flex sm:flex-wrap gap-2" : "flex flex-wrap gap-2"}>
         {actions.map(([label, action]) => (
           <Button key={label} size="sm" variant="secondary" disabled={pending || (!quiz && !result)}
+            className={quiz && result ? "max-sm:min-h-9 max-sm:h-auto max-sm:whitespace-normal max-sm:px-2 max-sm:py-2 max-sm:nth-3:col-span-2" : ""}
             data-replace-study={action === onClear || action === onRegenerate ? "" : undefined} onClick={action}>{label}</Button>
         ))}
       </div>

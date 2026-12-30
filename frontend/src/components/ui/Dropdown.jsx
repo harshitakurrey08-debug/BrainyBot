@@ -60,7 +60,7 @@ export function DropdownItem({ icon: Icon, label, active = false, danger = false
       )}
       style={{
         borderRadius: "var(--bb-radius-sm)",
-        color: danger ? "var(--bb-error)" : active ? "var(--bb-accent)" : "var(--bb-text)",
+        color: danger ? "var(--bb-error)" : active ? "var(--bb-accent-text)" : "var(--bb-text)",
         backgroundColor: active ? "var(--bb-accent-soft)" : "transparent",
       }}
     >

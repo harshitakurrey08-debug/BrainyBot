@@ -2,7 +2,7 @@ import { cn } from "../../utils/cn";
 
 const TONE_MAP = {
   default: { bg: "var(--bb-surface-subtle)", fg: "var(--bb-text-muted)", border: "var(--bb-border)" },
-  accent: { bg: "var(--bb-accent-soft)", fg: "var(--bb-accent)", border: "var(--bb-accent-border)" },
+  accent: { bg: "var(--bb-accent-soft)", fg: "var(--bb-accent-text)", border: "var(--bb-accent-border)" },
   success: { bg: "var(--bb-success-soft)", fg: "var(--bb-success)", border: "transparent" },
   warning: { bg: "var(--bb-warning-soft)", fg: "var(--bb-warning)", border: "transparent" },
   error: { bg: "var(--bb-error-soft)", fg: "var(--bb-error)", border: "transparent" },

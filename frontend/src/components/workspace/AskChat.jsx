@@ -26,6 +26,7 @@ export function AskChat({ send, cancel, defaultPrompt = "", loadingDefaults }) {
   const [failed, setFailed] = useState(null);
   const [notice, setNotice] = useState("");
   const [question, setQuestion] = useState("");
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [material, setMaterial] = useState("");
   const [draftPrompt, setInstructions] = useState(null);
   const instructions = draftPrompt ?? defaultPrompt;
@@ -140,6 +141,7 @@ export function AskChat({ send, cancel, defaultPrompt = "", loadingDefaults }) {
   }
 
   function insert(prompt) {
+    setShortcutsOpen(false);
     setFailed(null);
     setNotice("");
     setQuestion(current => current.trim() ? current + "\n" + prompt : prompt);
@@ -147,7 +149,7 @@ export function AskChat({ send, cancel, defaultPrompt = "", loadingDefaults }) {
   }
 
   return (
-    <Card className="max-w-4xl mx-auto [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2 p-3 sm:p-5 space-y-4 min-w-0">
+    <Card className="max-w-4xl mx-auto [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2 p-3 sm:p-5 space-y-3 sm:space-y-4 min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <BrandLogo />
         <Button size="sm" variant="outline" disabled={checking} onClick={newConversation}>
@@ -163,27 +165,28 @@ export function AskChat({ send, cancel, defaultPrompt = "", loadingDefaults }) {
       <ChatLog turns={turns} pending={pending} />
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold">{turns.length ? "Follow-up shortcuts" : "Prompt shortcuts"}</h2>
+          <h2 className="hidden sm:block text-sm font-semibold">{turns.length ? "Follow-up shortcuts" : "Prompt shortcuts"}</h2>
+          <Button size="sm" variant="outline" className="sm:hidden" aria-expanded={shortcutsOpen}
+            aria-controls="chat-shortcuts" onClick={() => setShortcutsOpen(open => !open)}>
+            {turns.length ? "Follow-up shortcuts" : "Prompt shortcuts"}
+            <span aria-hidden="true">{shortcutsOpen ? "−" : "+"}</span>
+          </Button>
           {!!turns.length && !editing && <>
             <Button size="sm" variant="secondary" disabled={!!pending || checking} onClick={editLatest}>Edit last question</Button>
             <Button size="sm" variant="secondary" disabled={!!pending || checking}
               onClick={() => ask(latest.current, "regenerate")}>Regenerate last answer</Button>
           </>}
         </div>
-        <div className="flex gap-2 flex-wrap">
+        <div id="chat-shortcuts" className={`gap-2 flex-wrap sm:flex ${shortcutsOpen ? "flex" : "hidden"}`}>
           {(turns.length ? followUps : prompts).map(prompt => (
             <Button key={prompt} variant="outline" size="sm" className="max-w-full !whitespace-normal !h-auto py-2"
               disabled={!!pending} onClick={() => insert(prompt)}>{prompt}</Button>
           ))}
         </div>
       </div>
-      <div className="text-xs text-muted leading-5 border-t pt-3" role="status">
-        <p>Each answer is saved as an individual session. This full chat lasts only while Ask is open.</p>
-        <p>Recent context: {context.history.length / 2} of up to 3 completed exchanges. Only text carries over.
-          {context.omitted && " Older or repeated exchanges are omitted."}
-          {context.shortened && " Long messages are shortened for the AI."}</p>
-        <p>Reattach files for detailed follow-ups. Regenerate resends the original question and its files.</p>
-      </div>
+      <p id="chat-storage" className="text-xs text-muted leading-5 border-t pt-2">
+        Each answer is saved as an individual session. This full chat lasts only while Ask is open.
+      </p>
       <form className="space-y-3" onSubmit={submit} onChange={() => { setFailed(null); setNotice(""); }}>
         {editing && <div className="flex flex-wrap gap-2 items-center text-sm">
           <p>Resending replaces the last exchange after a successful answer.</p>
@@ -192,7 +195,7 @@ export function AskChat({ send, cancel, defaultPrompt = "", loadingDefaults }) {
         </div>}
         <fieldset disabled={!!pending} className="grid gap-3 min-w-0">
           <label htmlFor="question" className="text-sm font-semibold">Your question</label>
-          <Textarea id="question" rows={3} ref={composer} value={question} aria-describedby="chat-hint"
+          <Textarea id="question" rows={3} ref={composer} value={question} aria-describedby="chat-storage chat-hint"
             placeholder="Ask BrainyBot..." onChange={e => setQuestion(e.target.value)}
             onKeyDown={event => {
               if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
@@ -200,6 +203,12 @@ export function AskChat({ send, cancel, defaultPrompt = "", loadingDefaults }) {
               if (!event.repeat) event.currentTarget.form.requestSubmit();
             }} />
           <p id="chat-hint" className="text-xs text-muted">Enter to send &middot; Shift+Enter for a new line &middot; {length.toLocaleString()} / 25,000 including TXT files</p>
+          <div className="text-xs text-muted leading-5" role="status">
+            <p>Recent context: {context.history.length / 2} of up to 3 completed exchanges. Only text carries over.
+              {context.omitted && " Older or repeated exchanges are omitted."}
+              {context.shortened && " Long messages are shortened for the AI."}</p>
+            <p>Reattach files for detailed follow-ups. Regenerate resends the original question and its files.</p>
+          </div>
           {instructions && <p className="text-xs text-muted wrap-anywhere">Instruction for this message &middot; {instructions}</p>}
           <details key={reset} className="min-w-0">
             <summary className="text-sm cursor-pointer font-medium">Study material and custom instructions (optional)</summary>

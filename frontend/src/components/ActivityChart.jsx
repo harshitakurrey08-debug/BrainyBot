@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Card } from "./ui/Card";
+import { countLabel } from "../utils/countLabel";
 
 const series = [
   ["sessions", "Materials saved", "var(--bb-accent)"],
@@ -49,7 +50,7 @@ export function ActivityChart({ daily }) {
             onChange={event => setIndex(Number(event.target.value))} className="block w-full mt-2 accent-(--bb-accent)" />
         </label>
         <p className="text-sm tabular-nums" aria-live="polite">
-          <strong>{selected.date}</strong> &middot; {selected.sessions} saved &middot; {selected.fullAttempts} full &middot; {selected.targetedRetries} retries
+          <strong>{selected.date}</strong> &middot; {countLabel(selected.sessions, "material")} saved &middot; {countLabel(selected.fullAttempts, "full attempt")} &middot; {countLabel(selected.targetedRetries, "retry", "retries")}
         </p>
       </>}
       <details>

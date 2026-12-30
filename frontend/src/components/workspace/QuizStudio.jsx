@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Button } from "../ui/Button";
 import { assessmentNotice, clockText, finishAttempt, reportText } from "../../utils/quiz";
 import { ResultActions } from "./ResultActions";
+import { countLabel } from "../../utils/countLabel";
 import { QuizQuestion } from "./QuizQuestion";
 import { QuizReport } from "./QuizReport";
 
@@ -102,6 +103,10 @@ export function QuizStudio({ saved, previous, notice = assessmentNotice, questio
         difficulty={attempt.difficulty} notice={quiz.source === "ai" ? assessmentNotice : "Saved practice assessment. This quiz has not been formally validated."} />
     </>} />;
 
+  const actions = <ResultActions quiz title="Quiz report" result={result && reportText(result, questions, notice)} pending={pending}
+    onClear={onClear && (() => { if (!attemptId || window.confirm("Clear this quiz and discard your attempt?")) onClear(); })}
+    onRegenerate={onRegenerate} />;
+
   return (
     <section className="space-y-4 [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2" aria-label="Quiz Studio">
       {saved && !attemptId && !sync.pending && <Button size="sm" variant="secondary" className="print:hidden"
@@ -111,15 +116,13 @@ export function QuizStudio({ saved, previous, notice = assessmentNotice, questio
         {sync.error && <Button size="sm" onClick={sync.retry}>Retry save</Button>}
       </div>}
       {!sessionId && <p>Local practice only. No saved quiz ID.</p>}
-      <ResultActions quiz title="Quiz report" result={result && reportText(result, questions, notice)} pending={pending}
-        onClear={onClear && (() => { if (!attemptId || window.confirm("Clear this quiz and discard your attempt?")) onClear(); })}
-        onRegenerate={onRegenerate} />
+      {!result && actions}
       {original && original !== result && <p className="text-sm text-muted">
         Original attempt: {original.correct}/{original.total} ({original.scorePercent}%) &middot; {original.mode} &middot; {clockText(original.durationMs)}
       </p>}
-      {result ? <QuizReport notice={notice} result={result} questions={questions} onRetry={retry} saving={sync.pending} />
+      {result ? <QuizReport notice={notice} result={result} questions={questions} onRetry={retry} saving={sync.pending} actions={actions} />
         : !attemptId ? <div className="space-y-4">
-          <h3 className="font-bold text-lg">{active.ids.length} questions &middot; {difficulty}</h3>
+          <h3 className="font-bold text-lg">{countLabel(active.ids.length, "question")} &middot; {difficulty}</h3>
           {active.parentAttempt && <p className="font-semibold">Targeted retry</p>}
           <p className="text-muted text-sm">{notice}</p>
           <fieldset className="flex flex-wrap gap-3">

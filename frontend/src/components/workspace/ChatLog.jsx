@@ -58,9 +58,9 @@ export function ChatLog({ turns, pending }) {
           setAway(!following.current);
         }}>
         <div ref={content} className="space-y-6">
-          {!turns.length && !pending && <div className="text-center py-5 space-y-2">
-            <h2 className="text-xl font-bold">What would you like to understand?</h2>
-            <p className="text-sm text-muted">Ask about a concept, paste code or attach a diagram, handwritten problem or study notes.</p>
+          {!turns.length && !pending && <div className="text-center sm:py-5 space-y-2 [[data-text-size=large]_&]:sr-only">
+            <h2 className="text-base sm:text-xl font-bold">What would you like to understand?</h2>
+            <p className="max-sm:sr-only text-sm text-muted">Ask about a concept, paste code or attach a diagram, handwritten problem or study notes.</p>
           </div>}
           {turns.map(turn => <Exchange key={turn.user.id} turn={turn} />)}
           {pending && !pending.replace && <div className="print:hidden"><Exchange turn={pending.turn} /></div>}

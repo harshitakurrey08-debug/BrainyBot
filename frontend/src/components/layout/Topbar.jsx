@@ -14,7 +14,7 @@ import { useAppearance } from "../../hooks/useAppearance";
 import { Dropdown, DropdownItem, DropdownSeparator } from "../ui/Dropdown";
 import { Tooltip } from "../ui/Tooltip";
 
-export function Topbar({ onOpenMobile }) {
+export function Topbar({ onOpenMobile, mobileOpen }) {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
   const {
@@ -53,7 +53,12 @@ export function Topbar({ onOpenMobile }) {
       <div className="flex items-center gap-3 flex-1 min-w-0 max-w-xl">
         <button
           type="button"
-          onClick={onOpenMobile}
+          onClick={event => {
+            event.currentTarget.focus({ preventScroll: true });
+            onOpenMobile();
+          }}
+          aria-haspopup="dialog"
+          aria-expanded={mobileOpen}
           aria-label="Open navigation menu"
           className="lg:hidden p-2 rounded-lg border shrink-0"
           style={{
@@ -73,7 +78,7 @@ export function Topbar({ onOpenMobile }) {
             style={{
               borderRadius: "var(--bb-radius-sm)",
               backgroundColor: "var(--bb-accent-soft)",
-              color: "var(--bb-accent)",
+              color: "var(--bb-accent-text)",
               borderColor: "var(--bb-accent-border)",
             }}
           >
@@ -141,7 +146,7 @@ export function Topbar({ onOpenMobile }) {
                     backgroundColor:
                       preset.id === activeTheme.id ? "var(--bb-accent-soft)" : "transparent",
                     color:
-                      preset.id === activeTheme.id ? "var(--bb-accent)" : "var(--bb-text)",
+                      preset.id === activeTheme.id ? "var(--bb-accent-text)" : "var(--bb-text)",
                   }}
                 >
                   <span className="flex items-center gap-2.5 min-w-0">
@@ -156,7 +161,7 @@ export function Topbar({ onOpenMobile }) {
                   </span>
                   <span
                     className="text-[10px] capitalize"
-                    style={{ color: "var(--bb-text-subtle)" }}
+                    style={{ color: preset.id === activeTheme.id ? "inherit" : "var(--bb-text-subtle)" }}
                   >
                     {preset.mode}
                   </span>

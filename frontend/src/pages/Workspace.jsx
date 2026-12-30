@@ -61,14 +61,14 @@ export default function Workspace() {
   }
 
   return (
-    <div className="space-y-5">
-      <header className="bb-ambient-banner py-3">
+    <div className="space-y-3 sm:space-y-5">
+      <header className="bb-ambient-banner py-1 sm:py-3">
         <h1 className="text-2xl sm:text-3xl font-bold">AI Study Workspace</h1>
         <p className="mt-2 text-muted text-sm">Ask a question or turn your material into revision tools.</p>
       </header>
-      <div role="group" aria-label="Study mode" className="flex flex-wrap gap-2">
+      <div role="group" aria-label="Study mode" className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
         {modes.map(({ id, label, icon: Icon, path }) => (
-          <Button key={id} disabled={pending} variant={id === mode ? "primary" : "secondary"}
+          <Button key={id} className="first:col-span-2 max-sm:px-2" disabled={pending} variant={id === mode ? "primary" : "secondary"}
             aria-pressed={id === mode} onClick={() => navigate(path)}>
             <Icon size={16} />{label}
           </Button>

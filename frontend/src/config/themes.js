@@ -1,4 +1,4 @@
-import { getAccessibleForeground, isDarkColor, mixHex, normalizeHex, rgba } from "../utils/color";
+import { getAccessibleForeground, getContrastRatio, isDarkColor, mixHex, normalizeHex, rgba } from "../utils/color";
 
 export const DEFAULT_THEME_ID = "basic-dark";
 
@@ -225,6 +225,22 @@ export function getThemeById(themeId) {
   return THEME_PRESETS.find((t) => t.id === themeId) || THEME_PRESETS[0];
 }
 
+// Keep passing colors unchanged. Otherwise move toward the legible end of
+// the scale just far enough to cover every background the token is used on.
+function ensureContrast(color, backgrounds, dark, minimum = 4.5) {
+  const passes = candidate => backgrounds.every(bg => getContrastRatio(candidate, bg) >= minimum);
+  if (passes(color)) return color;
+  const target = dark ? "#FFFFFF" : "#000000";
+  let low = 0;
+  let high = 1;
+  for (let i = 0; i < 10; i++) {
+    const weight = (low + high) / 2;
+    if (passes(mixHex(color, target, weight))) high = weight;
+    else low = weight;
+  }
+  return mixHex(color, target, high);
+}
+
 /**
  * Generates semantic CSS custom properties from any preset + optional custom accent color.
  * Automatically balances muted text, hover states, borders, and button foreground contrast.
@@ -232,22 +248,32 @@ export function getThemeById(themeId) {
 export function buildThemeTokens(preset, customAccent = null) {
   const { bg, sidebar, surface, text } = preset.colors;
   const dark = isDarkColor(bg);
-  const accent = normalizeHex(customAccent || preset.colors.accent, preset.colors.accent);
-  const accentFg = getAccessibleForeground(accent, "#111614", "#FFFFFF");
-  const accentHover = dark ? mixHex(accent, "#FFFFFF", 0.12) : mixHex(accent, "#000000", 0.14);
+  const selected = normalizeHex(customAccent || preset.colors.accent, preset.colors.accent);
 
   // Subtle elevated/hover surfaces derived harmoniously from preset colors.
   const surfaceElevated = dark ? mixHex(surface, "#FFFFFF", 0.05) : surface;
   const surfaceHover = dark ? mixHex(surface, "#FFFFFF", 0.08) : mixHex(surface, bg, 0.55);
   const surfaceSubtle = dark ? mixHex(bg, surface, 0.5) : mixHex(bg, sidebar, 0.45);
   const sidebarHover = dark ? mixHex(sidebar, "#FFFFFF", 0.06) : mixHex(sidebar, "#000000", 0.05);
+  const surfaces = [bg, sidebar, surface, surfaceElevated, surfaceHover, surfaceSubtle, sidebarHover];
+  const tint = dark ? 0.16 : 0.13;
+  const accent = ensureContrast(selected, surfaces, dark);
+  const activeSurfaces = [sidebar, surface, surfaceElevated].map(base => mixHex(base, accent, tint));
+  const readableSurfaces = [...surfaces, ...activeSurfaces];
+  const activeText = ensureContrast(accent, readableSurfaces, dark);
+  const preferredInk = getAccessibleForeground(accent);
+  const accentFg = getContrastRatio(preferredInk, accent) >= 4.5 ? preferredInk : "#000000";
+  const accentHover = dark ? mixHex(accent, "#FFFFFF", 0.12) : mixHex(accent, "#000000", 0.14);
 
   const border = dark ? mixHex(surface, "#FFFFFF", 0.11) : mixHex(bg, text, 0.12);
-  const borderStrong = dark ? mixHex(surface, "#FFFFFF", 0.2) : mixHex(bg, text, 0.22);
+  const borderStrong = ensureContrast(dark ? mixHex(surface, "#FFFFFF", 0.2) : mixHex(bg, text, 0.22), surfaces, dark, 3);
 
   // Accessible muted text calibrated to stay legible across dark and light presets.
-  const textMuted = dark ? mixHex(text, bg, 0.34) : mixHex(text, bg, 0.32);
-  const textSubtle = dark ? mixHex(text, bg, 0.46) : mixHex(text, bg, 0.44);
+  // Muted labels appear on tinted cards and sidebar links. The elevated
+  // theme picker uses the active foreground for its selected row instead.
+  const textMuted = ensureContrast(mixHex(text, bg, dark ? 0.34 : 0.32),
+    [...surfaces, mixHex(sidebar, accent, tint), mixHex(surface, accent, tint)], dark);
+  const textSubtle = ensureContrast(mixHex(text, bg, dark ? 0.46 : 0.44), surfaces, dark);
 
   // Status colors tuned for legibility in dark vs light mode.
   const success = dark ? "#6FCF97" : "#217A4B";
@@ -277,9 +303,10 @@ export function buildThemeTokens(preset, customAccent = null) {
     "--bb-accent": accent,
     "--bb-accent-hover": accentHover,
     "--bb-accent-fg": accentFg,
-    "--bb-accent-soft": rgba(accent, dark ? 0.16 : 0.13),
+    "--bb-accent-soft": rgba(accent, tint),
+    "--bb-accent-text": activeText,
     "--bb-accent-border": rgba(accent, dark ? 0.38 : 0.32),
-    "--bb-focus-ring": rgba(accent, 0.55),
+    "--bb-focus-ring": activeText,
     "--bb-success": success,
     "--bb-success-soft": rgba(success, dark ? 0.16 : 0.12),
     "--bb-warning": warning,

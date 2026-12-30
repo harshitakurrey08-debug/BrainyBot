@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, useEffect, useId, useRef, useState } from "react";
 import Markdown from "react-markdown";
 import gfm from "remark-gfm";
 import math from "remark-math";
@@ -19,16 +19,38 @@ function externalUrl(value) {
   return "";
 }
 
+function ScrollableTable({ children }) {
+  const region = useRef(null);
+  const hintId = useId();
+  const [overflow, setOverflow] = useState(false);
+
+  useEffect(() => {
+    const box = region.current;
+    const measure = () => setOverflow(box.scrollWidth > box.clientWidth);
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    observer.observe(box.querySelector("table"));
+    measure();
+    return () => observer.disconnect();
+  }, []);
+
+  return <>
+    {overflow && <span id={hintId} className="block text-xs text-muted print:hidden">
+      Scroll horizontally to see all columns.
+    </span>}
+    <div ref={region} className="ai-table" tabIndex={0} role="region" aria-label="Table"
+      aria-describedby={overflow ? hintId : undefined}>
+      <table>{children}</table>
+    </div>
+  </>;
+}
+
 const components = {
   a: ({ href, children }) => href
     ? <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>
     : <span>{children}</span>,
   img: ({ alt }) => alt || null,
-  table: ({ children }) => (
-    <div className="ai-table" tabIndex={0} role="region" aria-label="Table">
-      <table>{children}</table>
-    </div>
-  ),
+  table: ScrollableTable,
   pre: ({ children }) => <pre tabIndex={0}>{children}</pre>,
 };
 

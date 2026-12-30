@@ -23,7 +23,17 @@ async function read(path, signal) {
   }
 }
 
-export function useLibraryRead(path) {
+function readError(error, path, resource) {
+  if (!resource) return message(error, path);
+  const status = error.response?.status;
+  const reason = !status ? " Check your connection."
+    : status === 429 ? " Too many requests. Wait a moment before retrying."
+    : status === 404 ? " It may have been removed."
+    : status === 400 ? " Check the selected filters." : "";
+  return `Could not load ${resource}.${reason}`;
+}
+
+export function useLibraryRead(path, resource) {
   const [version, setVersion] = useState(0);
   const [state, setState] = useState({});
   useEffect(() => {
@@ -33,15 +43,16 @@ export function useLibraryRead(path) {
     read(path, signal).then(data => {
       if (!signal.aborted) setState({ path, version, data });
     }).catch(error => {
-      if (!signal.aborted) setState({ path, version, error: message(error, path) });
+      if (!signal.aborted) setState({ path, version, error: readError(error, path, resource) });
     });
     return () => controller.abort();
-  }, [path, version]);
+  }, [path, version, resource]);
 
   const current = state.path === path && state.version === version;
   return {
     data: current ? state.data : undefined,
     error: current ? state.error : undefined,
+    retryLabel: resource ? "Retry loading " + resource : "Retry",
     retry: () => setVersion(v => v + 1),
   };
 }

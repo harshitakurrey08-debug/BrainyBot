@@ -13,7 +13,7 @@ export function StudyResult({ mode, notice, saved = false, revision, difficulty,
   return (
     <Card data-session-id={sessionId} data-print-result={advanced && !quiz && !deck && result ? "" : undefined} className="p-5 space-y-5 min-w-0 wrap-anywhere" aria-live={deck || quiz ? undefined : "polite"}>
       <h2 className={saved ? "hidden print:flex" : "flex gap-2 items-center text-lg font-bold"}><Sparkles size={18} className="text-accent" />{title}</h2>
-      {advanced && !quiz && <ResultActions deck={deck} title={title} result={result} pending={pending}
+      {advanced && !quiz && result && <ResultActions deck={deck} title={title} result={result} pending={pending}
         onClear={onClear} onRegenerate={onRegenerate} />}
       {pending && <div role="status" className="flex gap-3 items-center text-sm"><Spinner /> Generating your result…</div>}
       {!result ? pending ? null : <EmptyState title="Ready when you are" description="Your generated study material will appear here." />

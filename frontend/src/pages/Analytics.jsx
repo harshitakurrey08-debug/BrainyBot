@@ -7,6 +7,7 @@ import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { RichContent } from "../components/ui/RichContent";
 import { useLibraryRead } from "../hooks/useLibrary";
+import { countLabel } from "../utils/countLabel";
 
 const tools = { summary: "Summaries", notes: "AI Notes", quiz: "Quizzes", flashcards: "Flashcards", ask: "Ask BrainyBot" };
 const box = "min-w-0 space-y-4 p-4 sm:p-6";
@@ -14,7 +15,7 @@ const percent = n => n + "%";
 
 function Retry({ request }) {
   return <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
-    {request.error}<Button variant="secondary" size="sm" onClick={request.retry}>Retry</Button>
+    {request.error}<Button variant="secondary" size="sm" aria-label={request.retryLabel} onClick={request.retry}>Retry</Button>
   </div>;
 }
 
@@ -47,7 +48,7 @@ function LibrarySnapshot({ library }) {
       ["Saved materials", library.totalSessions], ["AI-generated quizzes", library.generatedQuizzes],
       ["Known cards", cards.known], ["Review completion", cards.cards ? percent(cards.reviewedPercent) : "No cards yet"],
     ]} />
-    <div className="grid lg:grid-cols-2 gap-4">
+    <div className="grid items-start lg:grid-cols-2 gap-4">
       <Card className={box}>
         <h3 className="text-lg font-bold">Materials by tool</h3>
         {Object.entries(tools).map(([key, name]) => <Bar key={key} label={name} value={library.byType[key]}
@@ -55,7 +56,7 @@ function LibrarySnapshot({ library }) {
       </Card>
       <Card className={box}>
         <h3 className="text-lg font-bold">Flashcard mastery</h3>
-        <p>{cards.decks} decks &middot; {cards.cards} cards</p>
+        <p>{countLabel(cards.decks, "deck")} &middot; {countLabel(cards.cards, "card")}</p>
         {cards.cards ? <>
           <Bar label="Mastery" value={percent(cards.masteryPercent)} width={cards.masteryPercent} />
           <Bar label="Reviewed" value={percent(cards.reviewedPercent)} width={cards.reviewedPercent} />
@@ -77,7 +78,7 @@ function Subjects({ activity }) {
       {activity.subjects.map(row => <div key={row.subject ?? "none"} className="space-y-1">
         <Bar label={row.name ?? (row.subject ? "Subject unavailable" : "Unassigned")}
           value={row.fullAttempts ? percent(row.averageScore) : "No full attempts"} width={row.fullAttempts ? row.averageScore : 0} />
-        <p className="text-xs text-muted">{row.fullAttempts} full attempts &middot; {row.targetedRetries} retries
+        <p className="text-xs text-muted">{countLabel(row.fullAttempts, "full attempt")} &middot; {countLabel(row.targetedRetries, "retry", "retries")}
           {!!row.fullAttempts && <> &middot; {row.averageAccuracy}% accuracy</>}</p>
       </div>)}
     </div>
@@ -86,8 +87,8 @@ function Subjects({ activity }) {
 }
 
 function RevisionDetails({ row, subjects }) {
-  const source = useLibraryRead("/sessions/" + encodeURIComponent(row.session));
-  const report = useLibraryRead(row._id ? "/quiz-attempts/" + encodeURIComponent(row._id) : null);
+  const source = useLibraryRead("/sessions/" + encodeURIComponent(row.session), "the source quiz");
+  const report = useLibraryRead(row._id ? "/quiz-attempts/" + encodeURIComponent(row._id) : null, "the quiz attempt");
   const quiz = source.data?.session;
   const attempt = report.data?.attempt;
   return <div className="space-y-2 text-sm">
@@ -150,7 +151,7 @@ function Period({ activity, subjects, subject }) {
       ["Average score", hasScores ? percent(activity.averageScore) : "No full attempts yet"],
       ["Average accuracy", hasScores ? percent(activity.averageAccuracy) : "No full attempts yet"],
     ]} />
-    <div className="grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-4">
+    <div className="grid items-start lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-4">
       <ActivityChart daily={activity.daily} />
       <Subjects activity={activity} />
     </div>
@@ -161,11 +162,11 @@ function Period({ activity, subjects, subject }) {
 export default function Analytics() {
   const [days, setDays] = useState(30);
   const [subject, setSubject] = useState("");
-  const folders = useLibraryRead("/subjects");
+  const folders = useLibraryRead("/subjects", "the subject filter");
   const subjects = folders.data ?? [];
   const params = new URLSearchParams({ days });
   if (subject) params.set("subject", subject);
-  const overview = useLibraryRead("/analytics/overview?" + params);
+  const overview = useLibraryRead("/analytics/overview?" + params, "the analytics overview");
   const { library, activity } = overview.data ?? {};
   return <div className="space-y-6 wrap-anywhere">
     <header className="flex justify-between items-center gap-4 flex-wrap">
@@ -207,15 +208,15 @@ export default function Analytics() {
 
 export function AttemptPage() {
   const { attemptId } = useParams();
-  const request = useLibraryRead("/quiz-attempts/" + encodeURIComponent(attemptId));
+  const request = useLibraryRead("/quiz-attempts/" + encodeURIComponent(attemptId), "the saved quiz report");
   const { attempt, quiz } = request.data ?? {};
   return <div className="space-y-4 wrap-anywhere">
-    <Link className="underline print:hidden" to="/analytics">Back to analytics</Link>
+    <Link className="inline-block py-1 underline print:hidden" to="/analytics">Back to analytics</Link>
     {request.error ? <Retry request={request} /> : !attempt ?
       <p role="status">Loading saved report...</p> :
       <Card className={box}>
         <h1 className="text-2xl font-bold">{quiz.title || "Saved quiz"}</h1>
-        <Link className="underline text-sm print:hidden" to={"/library/" + attempt.session}>Open saved quiz</Link>
+        <Link className="inline-block text-sm underline print:hidden" to={"/library/" + attempt.session}>Open saved quiz</Link>
         <QuizStudio key={attempt._id} previous={attempt} questions={quiz.output} sessionId={attempt.session}
           difficulty={attempt.difficulty} notice={quiz.source === "ai" ? undefined : "Saved practice assessment. This quiz has not been formally validated."} />
       </Card>}

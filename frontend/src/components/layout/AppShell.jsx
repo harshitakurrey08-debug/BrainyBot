@@ -1,6 +1,6 @@
 import { useAuth } from "../../hooks/useAuth";
 import { TOKEN_STORAGE_KEY } from "../../api/axios";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Outlet } from "react-router-dom";
 import { useAppearance } from "../../hooks/useAppearance";
 import { Sidebar } from "./Sidebar";
@@ -20,6 +20,7 @@ export function AppShell() {
 
   const { sidebarCollapsed, toggleSidebar } = useAppearance();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const closeMobile = useCallback(() => setMobileMenuOpen(false), []);
 
   return (
     <div
@@ -30,11 +31,11 @@ export function AppShell() {
         collapsed={sidebarCollapsed}
         onToggleCollapse={toggleSidebar}
         mobileOpen={mobileMenuOpen}
-        onCloseMobile={() => setMobileMenuOpen(false)}
+        onCloseMobile={closeMobile}
       />
 
       <div className="flex-1 flex flex-col min-w-0">
-        <Topbar onOpenMobile={() => setMobileMenuOpen(true)} />
+        <Topbar mobileOpen={mobileMenuOpen} onOpenMobile={() => setMobileMenuOpen(true)} />
         <main className="flex-1 w-full max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
           <Outlet key={user._id ?? user.id ?? token} />
         </main>

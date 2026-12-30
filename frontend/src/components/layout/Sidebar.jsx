@@ -1,5 +1,5 @@
 import { useAuth } from "../../hooks/useAuth";
-import { useEffect } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { NavLink } from "react-router-dom";
 import { ChevronsLeft, ChevronsRight, X } from "lucide-react";
 import { NAV_GROUPS } from "../../config/navigation";
@@ -22,7 +22,7 @@ function SidebarNavContent({ collapsed, onNavigate, isMobile, onCloseMobile, onT
         <NavLink
           to="/dashboard"
           onClick={onNavigate}
-          className="focus-visible:outline-none rounded-xl min-w-0"
+          className="rounded-xl min-w-0"
           aria-label="BrainyBot Dashboard"
         >
           <BrandLogo
@@ -113,7 +113,7 @@ function SidebarNavContent({ collapsed, onNavigate, isMobile, onCloseMobile, onT
                   style={({ isActive }) => ({
                     borderRadius: "var(--bb-radius-sm)",
                     backgroundColor: isActive ? "var(--bb-accent-soft)" : "transparent",
-                    color: isActive ? "var(--bb-accent)" : "var(--bb-text-muted)",
+                    color: isActive ? "var(--bb-accent-text)" : "var(--bb-text-muted)",
                     border: isActive
                       ? "1px solid var(--bb-accent-border)"
                       : "1px solid transparent",
@@ -145,23 +145,39 @@ function SidebarNavContent({ collapsed, onNavigate, isMobile, onCloseMobile, onT
   );
 }
 
+function containTab(event) {
+  if (event.key !== "Tab") return;
+  const controls = event.currentTarget.querySelectorAll("a[href], button:enabled");
+  const first = controls[0];
+  const last = controls[controls.length - 1];
+  if (event.target === (event.shiftKey ? first : last)) {
+    event.preventDefault();
+    (event.shiftKey ? last : first).focus();
+  }
+}
+
 export function Sidebar({
   collapsed,
   onToggleCollapse,
   mobileOpen,
   onCloseMobile,
 }) {
-  useEffect(() => {
+  const drawer = useRef(null);
+  useLayoutEffect(() => {
     if (!mobileOpen) return undefined;
-    const onKeyDown = (event) => {
-      if (event.key === "Escape") onCloseMobile?.();
-    };
+    const dialog = drawer.current;
+    const desktop = window.matchMedia("(min-width: 64rem)");
+    const trigger = document.activeElement;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    window.addEventListener("keydown", onKeyDown);
+    dialog.showModal();
+    dialog.querySelector("button").focus();
+    desktop.addEventListener("change", onCloseMobile);
     return () => {
+      desktop.removeEventListener("change", onCloseMobile);
+      dialog.close();
       document.body.style.overflow = prevOverflow;
-      window.removeEventListener("keydown", onKeyDown);
+      if (trigger.isConnected && !desktop.matches) trigger.focus({ preventScroll: true });
     };
   }, [mobileOpen, onCloseMobile]);
 
@@ -187,7 +203,10 @@ export function Sidebar({
 
       {/* Mobile slide-over drawer */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex" role="dialog" aria-modal="true" aria-label="Navigation menu">
+        <dialog ref={drawer} aria-modal="true" aria-label="Navigation menu"
+          className="fixed inset-0 m-0 h-dvh w-full max-w-none max-h-none bg-transparent text-inherit p-0 border-0 backdrop:bg-transparent"
+          onKeyDown={containTab}
+          onCancel={event => { event.preventDefault(); onCloseMobile(); }}>
           <div
             className="fixed inset-0 backdrop-blur-[2px]"
             style={{ backgroundColor: "var(--bb-overlay)" }}
@@ -209,7 +228,7 @@ export function Sidebar({
               onCloseMobile={onCloseMobile}
             />
           </aside>
-        </div>
+        </dialog>
       )}
     </>
   );

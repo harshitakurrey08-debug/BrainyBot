@@ -1,6 +1,7 @@
 import { Check, Flag } from "lucide-react";
 import { Button } from "../ui/Button";
 import { RichContent } from "../ui/RichContent";
+import { countLabel } from "../../utils/countLabel";
 
 export function AnswerKey({ question }) {
   return (
@@ -76,7 +77,7 @@ export function QuizQuestion({ active, questions, change }) {
         <Button variant="secondary" disabled={index === ids.length - 1} onClick={() => move(index + 1)}>Next</Button>
       </div>
       {confirming ? <div className="space-y-3 border-t pt-3">
-        <p role="alert">Submit {answered} selected answers? {ids.length - answered} unanswered. All selections will be scored and locked.</p>
+        <p role="alert">Submit {countLabel(answered, "selected answer")}? {ids.length - answered} unanswered. All selections will be scored and locked.</p>
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => change("submit")}>Confirm submission</Button>
           <Button variant="outline" onClick={() => change({ confirming: false })}>Keep working</Button>
