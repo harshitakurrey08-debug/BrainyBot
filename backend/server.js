@@ -64,7 +64,9 @@ app.get("/", (req, res) => {
     res.send("BrainyBot API is running 🚀");
 });
 
+const observeProxy = require("./config/proxyDiagnostics")(process.env.PROXY_DIAGNOSTICS_UNTIL);
 app.get("/health", (req, res) => {
+    observeProxy(req);
     const ready = app.locals.ready && mongoose.connection.readyState === 1;
     res.set("Cache-Control", "no-store").status(ready ? 200 : 503).json({ ready });
 });
