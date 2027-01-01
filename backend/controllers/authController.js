@@ -6,7 +6,8 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_NAME_LENGTH = 2;
 const MAX_NAME_LENGTH = 100;
 const MAX_EMAIL_LENGTH = 254;
-const MIN_PASSWORD_LENGTH = 6;
+const { loginAttempts, rejectLimited } = require("../middleware/rateLimiters");
+const MIN_PASSWORD_LENGTH = 15;
 const MAX_PASSWORD_LENGTH = 128;
 
 function normalizeEmail(email) {
@@ -46,9 +47,9 @@ function validateRegisterInput(body) {
         return { error: "Please provide a valid email address.", code: "INVALID_EMAIL" };
     }
 
-    if (password.length < MIN_PASSWORD_LENGTH || password.length > MAX_PASSWORD_LENGTH) {
+    if (Array.from(password).length < MIN_PASSWORD_LENGTH || Buffer.byteLength(password, "utf8") > 72 || !password.isWellFormed()) {
         return {
-            error: `Password must be between ${MIN_PASSWORD_LENGTH} and ${MAX_PASSWORD_LENGTH} characters.`,
+            error: `Use at least ${MIN_PASSWORD_LENGTH} characters and at most 72 UTF-8 bytes.`,
             code: "INVALID_PASSWORD",
         };
     }
@@ -132,6 +133,8 @@ exports.register = async (req, res, next) => {
 };
 
 exports.login = async (req, res, next) => {
+    let attempt;
+    let failed = false;
     try {
         const validation = validateLoginInput(req.body);
         if (validation.error) {
@@ -143,8 +146,12 @@ exports.login = async (req, res, next) => {
 
         const { cleanEmail, password } = validation;
 
+        attempt = loginAttempts.reserve(cleanEmail);
+        if (!attempt) return rejectLimited(res);
+
         const user = await User.findOne({ email: cleanEmail });
         if (!user) {
+            failed = true;
             return res.status(401).json({
                 error: "Invalid email or password.",
                 code: "INVALID_CREDENTIALS",
@@ -153,6 +160,7 @@ exports.login = async (req, res, next) => {
 
         const isPasswordCorrect = await bcrypt.compare(password, user.password);
         if (!isPasswordCorrect) {
+            failed = true;
             return res.status(401).json({
                 error: "Invalid email or password.",
                 code: "INVALID_CREDENTIALS",
@@ -171,7 +179,7 @@ exports.login = async (req, res, next) => {
         const token = jwt.sign(
             { userId: user._id.toString() },
             secret,
-            { expiresIn: "7d" }
+            { algorithm: "HS256", expiresIn: "7d" }
         );
 
         return res.json({
@@ -185,6 +193,8 @@ exports.login = async (req, res, next) => {
         });
     } catch (err) {
         return next(err);
+    } finally {
+        if (!failed) attempt?.refund();
     }
 };
 

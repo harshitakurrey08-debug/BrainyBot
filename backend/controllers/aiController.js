@@ -620,6 +620,7 @@ exports.summarize = async (req, res) => {
         const contents = input.hasMultimodal ? [promptText, ...input.inlineParts] : promptText;
 
         const result = await generateAI(contents, {
+            signal: req.generationSignal,
             systemInstruction: BASE_SYSTEM_INSTRUCTION,
             temperature: 0.3,
             maxOutputTokens: length === "detailed" ? 3072 : 2048,
@@ -673,6 +674,7 @@ exports.notes = async (req, res) => {
         const contents = input.hasMultimodal ? [promptText, ...input.inlineParts] : promptText;
 
         const result = await generateAI(contents, {
+            signal: req.generationSignal,
             systemInstruction: BASE_SYSTEM_INSTRUCTION,
             temperature: 0.3,
             maxOutputTokens: style === "concise" ? 2048 : 4096,
@@ -722,6 +724,7 @@ exports.flashcards = async (req, res) => {
         const contents = input.hasMultimodal ? [promptText, ...input.inlineParts] : promptText;
 
         const result = await generateAI(contents, {
+            signal: req.generationSignal,
             systemInstruction: BASE_SYSTEM_INSTRUCTION,
             responseMimeType: "application/json",
             responseSchema: FLASHCARDS_SCHEMA,
@@ -779,6 +782,7 @@ exports.quiz = async (req, res) => {
         const contents = input.hasMultimodal ? [promptText, ...input.inlineParts] : promptText;
 
         const result = await generateAI(contents, {
+            signal: req.generationSignal,
             systemInstruction: BASE_SYSTEM_INSTRUCTION,
             responseMimeType: "application/json",
             responseSchema: QUIZ_SCHEMA,
@@ -837,6 +841,7 @@ exports.ask = async (req, res) => {
             : (input.hasMultimodal ? [promptText, ...input.inlineParts] : promptText);
 
         const result = await generateAI(contents, {
+            signal: req.generationSignal,
             systemInstruction: ASK_SYSTEM_INSTRUCTION,
             temperature: 0.4,
             maxOutputTokens: 3072,

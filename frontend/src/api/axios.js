@@ -12,9 +12,9 @@ export const TOKEN_STORAGE_KEY = "brainybot_token";
  *   "http://localhost:5000/api/"-> "http://localhost:5000/api"
  */
 export function resolveApiBaseUrl(rawUrl) {
-  const fallback = "http://localhost:5000/api";
   if (typeof rawUrl !== "string" || !rawUrl.trim()) {
-    return fallback;
+    if (import.meta.env.DEV) return "http://localhost:5000/api";
+    throw new Error("Missing VITE_API_URL.");
   }
 
   const trimmed = rawUrl.trim().replace(/\/+$/, "");

@@ -50,7 +50,7 @@ function getGeminiConfig() {
 
     if (!apiKey) {
         throw new AIError(
-            "Gemini API key is not configured. Add GEMINI_API_KEY to backend/.env and restart the server.",
+            "The AI service is temporarily unavailable. Please try again later.",
             503,
             "MISSING_API_KEY"
         );
@@ -122,7 +122,7 @@ function mapGeminiError(error) {
         text.includes("invalid api key")
     ) {
         return new AIError(
-            "Gemini API authentication failed. Check that GEMINI_API_KEY in backend/.env is valid.",
+            "The AI service is temporarily unavailable. Please try again later.",
             502,
             "INVALID_API_KEY"
         );
@@ -136,7 +136,7 @@ function mapGeminiError(error) {
         text.includes("rate limit")
     ) {
         return new AIError(
-            "Gemini API rate limit or free-tier quota was reached. Please wait a moment and try again.",
+            "The AI request limit was reached. Please wait a moment and try again.",
             429,
             "RATE_LIMITED"
         );
@@ -149,7 +149,7 @@ function mapGeminiError(error) {
         text.includes("not supported")
     ) {
         return new AIError(
-            "The configured Gemini model is unavailable. Check GEMINI_MODEL in backend/.env.",
+            "The AI service is temporarily unavailable. Please try again later.",
             502,
             "MODEL_UNAVAILABLE"
         );
@@ -164,7 +164,7 @@ function mapGeminiError(error) {
         text.includes("network")
     ) {
         return new AIError(
-            "Unable to reach the Gemini API due to a network error. Please try again.",
+            "The AI service is temporarily unavailable. Please try again later.",
             503,
             "NETWORK_ERROR"
         );
@@ -276,7 +276,7 @@ async function generateAI(contents, options = {}) {
     const config = {
         temperature: options.temperature ?? 0.4,
         maxOutputTokens: options.maxOutputTokens ?? 2048,
-        abortSignal: controller.signal,
+        abortSignal: options.signal ? AbortSignal.any([controller.signal, options.signal]) : controller.signal,
         httpOptions: {
             timeout: timeoutMs,
             retryOptions: RETRY_OPTIONS,
@@ -302,12 +302,13 @@ async function generateAI(contents, options = {}) {
             config,
         });
 
+        config.abortSignal.throwIfAborted();
         return extractResponseText(response);
     } catch (error) {
         const mapped = mapGeminiError(error);
         // Log only safe metadata (never API keys, prompts, attachments, or full SDK payloads).
         console.error(
-            `[AI Service] ${mapped.code} (status ${mapped.statusCode}, model ${model})`
+            `[AI Service] ${mapped.code} (status ${mapped.statusCode})`
         );
         throw mapped;
     } finally {

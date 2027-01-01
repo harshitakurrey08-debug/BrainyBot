@@ -103,8 +103,41 @@ function matchesSignature(buffer, normalizedMime) {
     }
 }
 
+// Count bytes across parts before retaining each chunk. Multer handles stream
+// errors, individual file limits and multipart draining.
+const received = new WeakMap();
+const storage = {
+    _handleFile(req, file, done) {
+        const chunks = [];
+        file.stream.on("data", chunk => {
+            const total = (received.get(req) || 0) + chunk.length;
+            received.set(req, total);
+            if (total > MAX_TOTAL_BYTES) {
+                chunks.length = 0;
+                return;
+            }
+            chunks.push(chunk);
+        });
+        file.stream.once("end", () => {
+            if (received.get(req) > MAX_TOTAL_BYTES) {
+                return done(createAttachmentError(
+                    "Combined attachment size exceeds the maximum allowed limit of 10 MB.",
+                    "TOTAL_UPLOAD_TOO_LARGE", 413
+                ));
+            }
+            const buffer = Buffer.concat(chunks);
+            chunks.length = 0;
+            done(null, { buffer, size: buffer.length });
+        });
+    },
+    _removeFile(req, file, done) {
+        delete file.buffer;
+        done(null);
+    },
+};
+
 const upload = multer({
-    storage: multer.memoryStorage(),
+    storage,
     limits: {
         files: MAX_FILES,
         fileSize: MAX_SINGLE_FILE_BYTES,
@@ -256,6 +289,8 @@ function optionalAiUpload(req, res, next) {
         } catch (validationErr) {
             req.aiAttachments = [];
             return next(validationErr);
+        } finally {
+            for (const file of files) delete file.buffer;
         }
     });
 }

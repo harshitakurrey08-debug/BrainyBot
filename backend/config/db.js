@@ -10,22 +10,14 @@ const connectDB = async () => {
     }
 
     if (!listenersRegistered) {
-        mongoose.connection.on("error", (err) => {
-            console.error("[MongoDB] Connection error:", err?.name || "Error");
+        mongoose.connection.on("error", () => {
+            console.error("[MongoDB] Connection error");
         });
         listenersRegistered = true;
     }
 
-    try {
-        await mongoose.connect(mongoUri, {
-            family: 4,
-        });
-
-        console.log("MongoDB connected successfully");
-    } catch (error) {
-        console.error("MongoDB connection failed:", error?.name || "Error");
-        throw error;
-    }
+    await mongoose.connect(mongoUri, { family: 4 });
+    console.log("MongoDB connected successfully");
 };
 
 module.exports = connectDB;

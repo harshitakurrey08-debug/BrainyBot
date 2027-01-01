@@ -1,7 +1,10 @@
 const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
-require("dotenv").config();
+if (require.main === module) require("dotenv").config({ quiet: true });
+const mongoose = require("mongoose");
+const { allowedOrigins } = require("./config/environment");
+const { startServer } = require("./config/lifecycle");
 
 const aiRoutes = require("./routes/aiRoutes");
 const uploadRoutes = require("./routes/uploadRoutes");
@@ -11,25 +14,9 @@ const sessionRoutes = require("./routes/sessionRoutes");
 const { authLimiter, aiLimiter, managementLimiter } = require("./middleware/rateLimiters");
 const { notFoundHandler, errorHandler } = require("./middleware/errorMiddleware");
 
-const DEFAULT_CORS_ORIGINS = [
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
-];
-
-function getAllowedOrigins() {
-    const raw = (process.env.CORS_ORIGIN || "").trim();
-    if (!raw) {
-        return DEFAULT_CORS_ORIGINS;
-    }
-    return raw
-        .split(",")
-        .map((origin) => origin.trim())
-        .filter(Boolean);
-}
-
-const allowedOrigins = getAllowedOrigins();
-
+const origins = allowedOrigins(process.env);
 const app = express();
+app.locals.ready = false;
 
 app.use(helmet());
 
@@ -37,7 +24,7 @@ app.use(
     cors({
         origin: (origin, callback) => {
             // Allow requests with no Origin header (e.g., Postman, curl, server-to-server).
-            if (!origin || allowedOrigins.includes(origin)) {
+            if (!origin || origins.includes(origin)) {
                 return callback(null, true);
             }
             const err = new Error("Origin not allowed by CORS");
@@ -77,38 +64,17 @@ app.get("/", (req, res) => {
     res.send("BrainyBot API is running 🚀");
 });
 
+app.get("/health", (req, res) => {
+    const ready = app.locals.ready && mongoose.connection.readyState === 1;
+    res.set("Cache-Control", "no-store").status(ready ? 200 : 503).json({ ready });
+});
+
 // 404 and centralized error handlers (must be registered last)
 app.use(notFoundHandler);
 app.use(errorHandler);
 
-const PORT = Number(process.env.PORT) || 5000;
-
-function validateRequiredEnv() {
-    const missing = [];
-    if (!(process.env.MONGO_URI || "").trim()) missing.push("MONGO_URI");
-    if (!(process.env.JWT_SECRET || "").trim()) missing.push("JWT_SECRET");
-
-    if (missing.length > 0) {
-        throw new Error(`Missing required environment variable(s): ${missing.join(", ")}`);
-    }
-}
-
-const startServer = async () => {
-    try {
-        validateRequiredEnv();
-        await connectDB();
-
-        app.listen(PORT, () => {
-            console.log(`Server running on http://localhost:${PORT}`);
-        });
-    } catch (error) {
-        console.error("[Server] Startup failed:", error?.message || "Unknown error");
-        process.exit(1);
-    }
-};
-
 if (require.main === module) {
-    startServer();
+    startServer(app, connectDB, () => mongoose.disconnect());
 }
 
 module.exports = app;

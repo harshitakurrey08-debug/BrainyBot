@@ -31,7 +31,7 @@ const authMiddleware = (req, res, next) => {
         }
 
         const token = parts[1];
-        const decoded = jwt.verify(token, secret);
+        const decoded = jwt.verify(token, secret, { algorithms: ["HS256"] });
 
         if (!decoded || typeof decoded.userId !== "string" || !mongoose.isValidObjectId(decoded.userId)) {
             return res.status(401).json({

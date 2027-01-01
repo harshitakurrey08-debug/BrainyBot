@@ -5,8 +5,10 @@ const router = express.Router();
 const auth = require("../controllers/authController");
 const authMiddleware = require("../middleware/authMiddleware");
 
-router.post("/register", auth.register);
-router.post("/login", auth.login);
+const { registerLimiter, loginLimiter } = require("../middleware/rateLimiters");
+
+router.post("/register", registerLimiter, auth.register);
+router.post("/login", loginLimiter, auth.login);
 router.get("/profile", authMiddleware, auth.getProfile);
 
 const account = require("../controllers/accountController");

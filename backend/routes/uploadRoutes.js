@@ -1,7 +1,8 @@
 const express = require("express");
 const path = require("path");
 const multer = require("multer");
-const { PDFParse } = require("pdf-parse");
+const { extractPdf } = require("../utils/pdfExtraction");
+const { uploadLimiter, rejectLimited } = require("../middleware/rateLimiters");
 const authMiddleware = require("../middleware/authMiddleware");
 const { cleanText } = require("../utils/textProcessor");
 const { MAX_INPUT_CHARS } = require("../utils/aiService");
@@ -45,6 +46,10 @@ const upload = multer({
     limits: {
         fileSize: MAX_UPLOAD_BYTES,
         files: 1,
+        fields: 0,
+        parts: 1,
+        fieldNameSize: 64,
+        fieldSize: 0,
     },
     fileFilter: (req, file, cb) => {
         const ext = getSafeExtension(file.originalname);
@@ -64,10 +69,29 @@ const upload = multer({
     },
 });
 
-router.post("/upload", authMiddleware, upload.single("file"), async (req, res, next) => {
-    let parser = null;
+const parse = upload.single("file");
+let busy = false;
 
+router.post("/upload", authMiddleware, uploadLimiter, async (req, res, next) => {
+    if (res.destroyed) return;
+    if (busy) return rejectLimited(res);
+    busy = true;
+    const cancellation = new AbortController();
+    const cancel = () => cancellation.abort();
+    res.once("close", cancel);
     try {
+        try {
+            await new Promise((resolve, reject) => {
+                parse(req, res, err => err ? reject(err) : resolve());
+            });
+        } catch (err) {
+            if (res.destroyed) return;
+            if (err instanceof multer.MulterError || err.code === "UNSUPPORTED_FILE_TYPE") {
+                return next(err);
+            }
+            return res.status(400).json({ error: "Invalid multipart upload.", code: "UPLOAD_ERROR" });
+        }
+        if (res.destroyed) return;
         if (!req.file) {
             return res.status(400).json({
                 error: "Please upload a PDF or TXT file.",
@@ -83,7 +107,8 @@ router.post("/upload", authMiddleware, upload.single("file"), async (req, res, n
         }
 
         const ext = getSafeExtension(req.file.originalname);
-        let rawText = "";
+        let cleanedText;
+        let tooLong;
 
         if (ext === ".pdf" && req.file.mimetype === "application/pdf") {
             if (!isValidPdfBuffer(req.file.buffer)) {
@@ -93,16 +118,22 @@ router.post("/upload", authMiddleware, upload.single("file"), async (req, res, n
                 });
             }
 
-            try {
-                parser = new PDFParse({ data: req.file.buffer });
-                const data = await parser.getText();
-                rawText = typeof data?.text === "string" ? data.text : "";
-            } catch {
+            const result = await extractPdf(req.file.buffer, MAX_INPUT_CHARS, cancellation.signal);
+            if (res.destroyed) return;
+            if (result.failure === "timeout") {
+                return res.status(504).json({ error: "PDF processing timed out.", code: "PDF_TIMEOUT" });
+            }
+            if (result.failure) {
+                return res.status(503).json({ error: "PDF processing unavailable.", code: "PDF_UNAVAILABLE" });
+            }
+            if (result.corrupted) {
                 return res.status(400).json({
                     error: "The uploaded PDF appears to be corrupted or unreadable.",
                     code: "CORRUPTED_FILE",
                 });
             }
+            cleanedText = result.text;
+            tooLong = result.tooLong;
         } else if (ext === ".txt" && req.file.mimetype === "text/plain") {
             if (!isValidTextBuffer(req.file.buffer)) {
                 return res.status(400).json({
@@ -110,7 +141,7 @@ router.post("/upload", authMiddleware, upload.single("file"), async (req, res, n
                     code: "CORRUPTED_FILE",
                 });
             }
-            rawText = req.file.buffer.toString("utf-8");
+            cleanedText = cleanText(req.file.buffer.toString("utf-8"));
         } else {
             return res.status(400).json({
                 error: "Only valid PDF (.pdf) and TXT (.txt) files are allowed.",
@@ -118,20 +149,20 @@ router.post("/upload", authMiddleware, upload.single("file"), async (req, res, n
             });
         }
 
-        const cleanedText = cleanText(rawText);
+        const charCount = tooLong ?? cleanedText.length;
 
-        if (!cleanedText) {
+        if (!charCount) {
             return res.status(400).json({
                 error: "No readable text could be extracted from the uploaded file. Scanned or image-only PDFs are not supported yet.",
                 code: "NO_TEXT_EXTRACTED",
             });
         }
 
-        if (cleanedText.length > MAX_INPUT_CHARS) {
+        if (charCount > MAX_INPUT_CHARS) {
             return res.status(400).json({
-                error: `Extracted text is too long (${cleanedText.length} characters). Maximum allowed for AI generation is ${MAX_INPUT_CHARS} characters. Please upload a smaller section of your notes.`,
+                error: `Extracted text is too long (${charCount} characters). Maximum allowed for AI generation is ${MAX_INPUT_CHARS} characters. Please upload a smaller section of your notes.`,
                 code: "INPUT_TOO_LONG",
-                charCount: cleanedText.length,
+                charCount,
                 maxChars: MAX_INPUT_CHARS,
             });
         }
@@ -141,18 +172,12 @@ router.post("/upload", authMiddleware, upload.single("file"), async (req, res, n
         return res.json({
             filename: safeFilename,
             text: cleanedText,
-            charCount: cleanedText.length,
+            charCount,
         });
-    } catch (err) {
-        return next(err);
     } finally {
-        if (parser) {
-            try {
-                await parser.destroy();
-            } catch {
-                // Ignore cleanup failure so it does not mask the primary response.
-            }
-        }
+        res.off("close", cancel);
+        delete req.file;
+        busy = false;
     }
 });
 

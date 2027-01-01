@@ -6,12 +6,39 @@ const ai = require("../controllers/aiController");
 const authMiddleware = require("../middleware/authMiddleware");
 const { optionalAiUpload } = require("../middleware/aiUploadMiddleware");
 
-// Note: aiLimiter is mounted on /api/ai in server.js.
-// Execution order for every route: rate limiter -> JWT auth -> optional multipart upload -> controller.
-router.post("/summarize", authMiddleware, optionalAiUpload, ai.summarize);
-router.post("/notes", authMiddleware, optionalAiUpload, ai.notes);
-router.post("/flashcards", authMiddleware, optionalAiUpload, ai.flashcards);
-router.post("/quiz", authMiddleware, optionalAiUpload, ai.quiz);
-router.post("/ask", authMiddleware, optionalAiUpload, ai.ask);
+const { generationAttempts, rejectLimited } = require("../middleware/rateLimiters");
+const active = new Set();
+
+// The network limiter runs in server.js. Hold the slot through upload, generation
+// and persistence, even when the client disconnects before the SDK settles.
+function generation(controller) {
+    return async (req, res) => {
+        const id = req.userId.toLowerCase();
+        if (res.destroyed) return;
+        if (active.has(id) || active.size >= 2 || !generationAttempts.reserve(id)) {
+            return rejectLimited(res);
+        }
+        active.add(id);
+        const cancellation = new AbortController();
+        const cancel = () => cancellation.abort();
+        req.generationSignal = cancellation.signal;
+        res.once("close", cancel);
+        try {
+            await new Promise((resolve, reject) => {
+                optionalAiUpload(req, res, err => err ? reject(err) : resolve());
+            });
+            if (!res.destroyed) await controller(req, res);
+        } finally {
+            res.off("close", cancel);
+            active.delete(id);
+        }
+    };
+}
+
+router.post("/summarize", authMiddleware, generation(ai.summarize));
+router.post("/notes", authMiddleware, generation(ai.notes));
+router.post("/flashcards", authMiddleware, generation(ai.flashcards));
+router.post("/quiz", authMiddleware, generation(ai.quiz));
+router.post("/ask", authMiddleware, generation(ai.ask));
 
 module.exports = router;
